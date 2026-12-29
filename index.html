@@ -4,11 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#FF7B54" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="蛋仔方块" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>蛋仔方块大冒险 · 三模式高能动作学习乐园</title>
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/styles.css?v=2" />
+  <link rel="stylesheet" href="./css/styles.css?v=3" />
 </head>
 <body>
   <div id="appShell" class="app-shell">
@@ -32,6 +36,8 @@
         <div class="pill pill-star" title="能量星星">
           <span>⭐</span><span id="hudStars">0</span>
         </div>
+        <button id="btnInstallApp" class="icon-btn hidden" title="安装到桌面全屏畅玩">📲</button>
+        <button id="btnFullscreen" class="icon-btn" title="切换沉浸全屏">⛶</button>
         <button id="btnSound" class="icon-btn" title="音效与英语发音开关">🔊</button>
         <button id="btnPhoneSync" class="icon-btn" title="手机扫码 / 多端同步">📱</button>
         <button id="btnParent" class="icon-btn icon-btn-parent" title="家长洞察看板">⚙️</button>
@@ -96,16 +102,16 @@
 
   <div id="toastBox" class="toast-box" aria-live="polite"></div>
 
-  <script src="./vendor/three.min.js?v=2"></script>
-  <script src="./js/sound.js?v=2"></script>
-  <script src="./js/qrcode.js?v=2"></script>
-  <script src="./js/themes.js?v=2"></script>
-  <script src="./js/curriculum.js?v=2"></script>
-  <script src="./js/storage.js?v=2"></script>
-  <script src="./js/avatar.js?v=2"></script>
-  <script src="./js/mode_runner.js?v=2"></script>
-  <script src="./js/mode_survivor.js?v=2"></script>
-  <script src="./js/mode_voxel3d.js?v=2"></script>
-  <script src="./js/app.js?v=2"></script>
+  <script src="./vendor/three.min.js?v=3"></script>
+  <script src="./js/sound.js?v=3"></script>
+  <script src="./js/qrcode.js?v=3"></script>
+  <script src="./js/themes.js?v=3"></script>
+  <script src="./js/curriculum.js?v=3"></script>
+  <script src="./js/storage.js?v=3"></script>
+  <script src="./js/avatar.js?v=3"></script>
+  <script src="./js/mode_runner.js?v=3"></script>
+  <script src="./js/mode_survivor.js?v=3"></script>
+  <script src="./js/mode_voxel3d.js?v=3"></script>
+  <script src="./js/app.js?v=3"></script>
 </body>
 </html>

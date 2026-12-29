@@ -45,6 +45,7 @@ window.ModeRunner = (function () {
           </div>
           <div class="hud-cluster">
             <div class="hud-chip hud-chip-danger" id="runDinoChip">🦖 追击距离：安全</div>
+            <button class="btn btn-sm btn-dark" id="btnRunFs" title="切换全屏">⛶</button>
           </div>
         </div>
 
@@ -773,6 +774,7 @@ window.ModeRunner = (function () {
     container.querySelector('#padRight').addEventListener('click', () => moveLane(1));
     container.querySelector('#padJump').addEventListener('click', doJump);
     container.querySelector('#btnRunExit').addEventListener('click', () => { stop(); onExit(); });
+    container.querySelector('#btnRunFs').addEventListener('click', () => window.AppUI.toggleFullscreen());
 
     let lastTs = performance.now();
     function loop(now) {

@@ -6,8 +6,36 @@ window.AppUI = (function () {
   let wardrobeSlot = 'hat';
   let enCatFilter = '全部';
   let eyeCareTimer = null;
+  let deferredInstallPrompt = null;
 
   const $ = id => document.getElementById(id);
+
+  function isStandaloneApp() {
+    return window.matchMedia('(display-mode: fullscreen)').matches ||
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+  }
+
+  async function toggleFullscreen(silent = false) {
+    const docEl = document.documentElement;
+    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    try {
+      if (isFs) {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } else {
+        if (docEl.requestFullscreen) await docEl.requestFullscreen({ navigationUI: 'hide' });
+        else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+        else if (!silent) {
+          toast('📱 苹果手机请点 Safari 底部分享 →「添加到主屏幕」，即可变身真全屏 App！', 3800);
+        }
+      }
+    } catch (e) {
+      if (!silent) {
+        toast('📱 请点浏览器菜单 →「添加到主屏幕」，打开后就是无地址栏全屏 App！', 3600);
+      }
+    }
+  }
 
   function toast(msg, ms = 2400) {
     const box = $('toastBox');
@@ -79,6 +107,10 @@ window.AppUI = (function () {
     currentTab = 'hub';
     updateNavHighlight();
     $('appShell').classList.add('immersive-mode');
+    // 在支持的安卓/电脑浏览器上，进动作模式尝试静默进入真全屏（失败不弹打扰提示）
+    if (!isStandaloneApp() && !document.fullscreenElement && window.innerWidth <= 1024) {
+      toggleFullscreen(true);
+    }
     const root = $('stageRoot');
     const onExit = () => {
       stopAllModes();
@@ -655,6 +687,25 @@ window.AppUI = (function () {
       btn.addEventListener('click', () => { window.SoundFX.click(); switchTab(btn.dataset.tab); });
     });
     $('miniAvatarSlot').addEventListener('click', () => { window.SoundFX.hop(); switchTab('gacha'); });
+    $('btnFullscreen').addEventListener('click', () => {
+      window.SoundFX.click();
+      toggleFullscreen(false);
+    });
+    $('btnInstallApp').addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      try { await deferredInstallPrompt.userChoice; } catch (e) {}
+      deferredInstallPrompt = null;
+      $('btnInstallApp').classList.add('hidden');
+    });
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      $('btnInstallApp').classList.remove('hidden');
+    });
+    if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
     $('btnSound').addEventListener('click', () => {
       window.GameStore.commit(s => { s.settings.muted = !s.settings.muted; });
       if (!window.GameStore.getState().settings.muted) window.SoundFX.click();
@@ -671,5 +722,5 @@ window.AppUI = (function () {
   }
 
   window.addEventListener('DOMContentLoaded', init);
-  return { toast, switchTab, launchMode, closeModal };
+  return { toast, switchTab, launchMode, closeModal, toggleFullscreen };
 })();

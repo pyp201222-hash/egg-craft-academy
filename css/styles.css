@@ -41,19 +41,51 @@ button, input, select, textarea { font-family: inherit; }
   padding-top: var(--safe-top);
 }
 
+.app-shell.immersive-mode {
+  padding-top: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: #121024;
+}
+.app-shell.immersive-mode .topbar,
 .app-shell.immersive-mode .side-nav,
 .app-shell.immersive-mode .bottom-nav {
   display: none !important;
 }
 .app-shell.immersive-mode .main-layout {
   max-width: none;
-  padding: 8px 10px calc(8px + var(--safe-bottom));
-  height: calc(100dvh - var(--topbar-h) - var(--safe-top));
+  padding: 0;
+  height: 100dvh;
+  gap: 0;
 }
 .app-shell.immersive-mode .stage-root {
-  height: 100%;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
+}
+.app-shell.immersive-mode .action-stage {
+  border-radius: 0;
+  border: none;
+  min-height: 100dvh;
+  height: 100dvh;
+}
+.app-shell.immersive-mode .action-hud-top {
+  top: calc(10px + var(--safe-top));
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+}
+.app-shell.immersive-mode .runner-q-banner {
+  top: calc(56px + var(--safe-top));
+}
+.app-shell.immersive-mode .runner-touch-pad {
+  bottom: calc(14px + var(--safe-bottom));
+}
+.app-shell.immersive-mode .voxel-hotbar {
+  bottom: calc(10px + var(--safe-bottom));
+}
+.app-shell.immersive-mode .voxel-dpad,
+.app-shell.immersive-mode .voxel-actions-right {
+  bottom: calc(70px + var(--safe-bottom));
 }
 
 .topbar {

@@ -147,6 +147,7 @@ window.ModeVoxel3D = (function () {
           </div>
           <div class="hud-cluster">
             <button class="btn btn-sm btn-dark" id="btnVoxResetPos">🧭 回出生点</button>
+            <button class="btn btn-sm btn-dark" id="btnVoxFs" title="切换全屏">⛶</button>
           </div>
         </div>
 
@@ -538,6 +539,7 @@ window.ModeVoxel3D = (function () {
     container.querySelector('#btnVoxBreak').addEventListener('click', breakTargetBlock);
     container.querySelector('#btnVoxPlace').addEventListener('click', placeTargetBlock);
     container.querySelector('#btnVoxExit').addEventListener('click', () => { stop(); onExit(); });
+    container.querySelector('#btnVoxFs').addEventListener('click', () => window.AppUI.toggleFullscreen());
     container.querySelector('#btnVoxResetPos').addEventListener('click', () => {
       player.x = 0; player.y = 3; player.z = 3.5; player.vy = 0;
       window.SoundFX.hop();

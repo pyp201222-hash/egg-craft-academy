@@ -42,6 +42,7 @@ window.ModeSurvivor = (function () {
           </div>
           <div class="hud-cluster">
             <div class="hud-chip hud-chip-danger">❤️ <span id="survHp">100</span>%</div>
+            <button class="btn btn-sm btn-dark" id="btnSurvFs" title="切换全屏">⛶</button>
           </div>
         </div>
 
@@ -827,6 +828,7 @@ window.ModeSurvivor = (function () {
     });
 
     container.querySelector('#btnSurvExit').addEventListener('click', () => { stop(); onExit(); });
+    container.querySelector('#btnSurvFs').addEventListener('click', () => window.AppUI.toggleFullscreen());
 
     let lastTs = performance.now();
     function loop(now) {
