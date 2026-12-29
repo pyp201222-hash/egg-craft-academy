@@ -22,11 +22,16 @@ window.GameStore = (function () {
       },
       ownedWardrobe: [...window.ThemesDB.getStarterWardrobeIds(), 'back_wings'],
       inventory: window.ThemesDB.getStarterInventory(),
-      // 三大刺激模式最高记录
+      // 三大刺激模式最高记录与已解锁关卡
       highScores: {
         runner_3d: 0,
         survivor_io: 0,
         voxel_3d: 0
+      },
+      unlockedStages: {
+        runner_3d: 1,
+        survivor_io: 1,
+        voxel_3d: 1
       },
       // 3D 方块世界玩家自定义放置/拆除增量（双端同步立体城堡！）
       voxels3d: {},
@@ -91,6 +96,7 @@ window.GameStore = (function () {
     merged.avatar = Object.assign({}, def.avatar, loaded.avatar);
     merged.settings = Object.assign({}, def.settings, loaded.settings);
     merged.highScores = Object.assign({}, def.highScores, loaded.highScores || {});
+    merged.unlockedStages = Object.assign({}, def.unlockedStages, loaded.unlockedStages || {});
     merged.inventory = Object.assign({}, def.inventory, loaded.inventory);
     merged.voxels3d = Object.assign({}, loaded.voxels3d || {});
     merged.ownedWardrobe = Array.from(new Set([...def.ownedWardrobe, ...(loaded.ownedWardrobe || [])]));
@@ -336,6 +342,14 @@ window.GameStore = (function () {
     updateHighScore(modeId, score) {
       if (score > (state.highScores[modeId] || 0)) {
         commit(s => { s.highScores[modeId] = Math.floor(score); });
+        return true;
+      }
+      return false;
+    },
+    unlockNextStage(modeId, nextStage, maxStage = 10) {
+      const clamped = Math.min(maxStage, Math.max(1, nextStage));
+      if (clamped > (state.unlockedStages[modeId] || 1)) {
+        commit(s => { s.unlockedStages[modeId] = clamped; });
         return true;
       }
       return false;

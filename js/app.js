@@ -101,13 +101,18 @@ window.AppUI = (function () {
     renderStage();
   }
 
-  function launchMode(modeId) {
+  function launchMode(modeId, stageNum = null) {
+    window.SoundFX.unlock();
+    if (stageNum === null) {
+      openStageMap(modeId);
+      return;
+    }
+    closeModal();
     stopAllModes();
     activeMode = modeId;
     currentTab = 'hub';
     updateNavHighlight();
     $('appShell').classList.add('immersive-mode');
-    // 在支持的安卓/电脑浏览器上，进动作模式尝试静默进入真全屏（失败不弹打扰提示）
     if (!isStandaloneApp() && !document.fullscreenElement && window.innerWidth <= 1024) {
       toggleFullscreen(true);
     }
@@ -117,10 +122,58 @@ window.AppUI = (function () {
       activeMode = null;
       window.GameStore.stopActivity();
       renderStage();
+      openStageMap(modeId);
     };
-    if (modeId === 'runner_3d') window.ModeRunner.start(root, currentSubject, onExit);
-    else if (modeId === 'survivor_io') window.ModeSurvivor.start(root, currentSubject, onExit);
-    else if (modeId === 'voxel_3d') window.ModeVoxel3D.start(root, currentSubject, onExit);
+    if (modeId === 'runner_3d') window.ModeRunner.start(root, currentSubject, onExit, stageNum);
+    else if (modeId === 'survivor_io') window.ModeSurvivor.start(root, currentSubject, onExit, stageNum);
+    else if (modeId === 'voxel_3d') window.ModeVoxel3D.start(root, currentSubject, onExit, stageNum);
+  }
+
+  function openStageMap(modeId) {
+    const state = window.GameStore.getState();
+    const unlocked = (state.unlockedStages && state.unlockedStages[modeId]) || 1;
+    const meta = {
+      runner_3d: { title: '🏃‍♀️ 地铁蛋仔 · 10 大主题关卡地图', list: window.ModeRunner.STAGES, desc: '冲过终点拱门自动解锁下一关！' },
+      survivor_io: { title: '⚔️ 弹壳蛋仔 · 10 大魔王割草关卡', list: window.ModeSurvivor.STAGES, desc: '击败每关关底巨型 Boss 解锁下一战场！' },
+      voxel_3d: { title: '🧱 3D 方块世界 · 5 大立体岛屿关卡', list: window.ModeVoxel3D.STAGES, desc: '收集天空光柱下的旋转水晶宝石解锁新岛屿！' }
+    }[modeId];
+    if (!meta) return;
+
+    openModal(meta.title, `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="font-size:13px;color:var(--ink-sub)">${meta.desc}（已解锁 <strong>${unlocked}/${meta.list.length}</strong> 关）</span>
+        <button class="btn btn-sm btn-primary" id="btnQuickHighest">⚡ 立刻挑战第 ${unlocked} 关</button>
+      </div>
+      <div class="stage-map-grid">
+        ${meta.list.map(st => {
+          const isUnlocked = st.id <= unlocked;
+          const isCur = st.id === unlocked;
+          return `
+            <button class="stage-tile ${isUnlocked ? '' : 'locked'} ${isCur ? 'current' : ''}" data-st="${st.id}">
+              <span style="font-size:22px">${isUnlocked ? (st.id < unlocked ? '⭐' : '🔥') : '🔒'}</span>
+              <strong style="font-size:14px">第 ${st.id} 关</strong>
+              <span style="font-size:11.5px;color:var(--ink-sub);font-weight:800">${st.name}</span>
+            </button>`;
+        }).join('')}
+      </div>
+    `, body => {
+      body.querySelector('#btnQuickHighest').addEventListener('click', () => {
+        window.SoundFX.turbo();
+        launchMode(modeId, unlocked);
+      });
+      body.querySelectorAll('.stage-tile').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const n = Number(btn.dataset.st);
+          if (n > unlocked) {
+            window.SoundFX.wrong();
+            toast(`🔒 先通关第 ${unlocked} 关就会自动解锁哦！（家长也可在右上角⚙️里一键全解锁）`);
+            return;
+          }
+          window.SoundFX.turbo();
+          launchMode(modeId, n);
+        });
+      });
+    });
   }
 
   function renderStage() {
@@ -171,60 +224,60 @@ window.AppUI = (function () {
         <article class="mode-portal mp-runner" data-mode="runner_3d">
           <div>
             <div class="mp-top">
-              <span class="mp-tag">模式一 · 极速肾上腺素</span>
-              <span class="mp-icon">🏃‍♀️</span>
+              <span class="mp-tag">模式一 · 10 大地铁主题关卡</span>
+              <span class="mp-icon">🚄</span>
             </div>
-            <h3 class="mp-title">蛋仔极速冲门跑酷</h3>
-            <p class="mp-desc">身后大霸王龙紧贴追击！实时左右滑屏躲滚木和高墙，3秒变道撞进正确答案发光门，变身蛋仔大军无敌狂飙！</p>
+            <h3 class="mp-title">地铁蛋仔极速冲门</h3>
+            <p class="mp-desc">3D 彩绘高铁车厢、金属铁轨、炫光悬浮滑板与磁铁！直接点下方 A/B/C 大卡片或滑屏撞破能量门，冲过终点拱门解锁 10 大主题站！</p>
             <div class="mp-highlights">
-              <span class="mp-pill">🦖 恐龙狂追</span>
-              <span class="mp-pill">🌈 冲门变大军</span>
-              <span class="mp-pill">💥 零暂停爽感</span>
+              <span class="mp-pill">🚄 立体高铁</span>
+              <span class="mp-pill">🛹 悬浮滑板</span>
+              <span class="mp-pill">🗺️ 10 大关卡</span>
             </div>
           </div>
           <div class="mp-cta">
-            <span>🏆 最高 ${hs.runner_3d || 0} 分</span>
-            <span>立即开跑 ➡️</span>
+            <span>🔓 已到第 ${(state.unlockedStages && state.unlockedStages.runner_3d) || 1}/10 关</span>
+            <span>选关开跑 ➡️</span>
           </div>
         </article>
 
         <article class="mode-portal mp-survivor" data-mode="survivor_io">
           <div>
             <div class="mp-top">
-              <span class="mp-tag">模式二 · 满屏割草肉鸽</span>
+              <span class="mp-tag">模式二 · 10 大魔王割草关卡</span>
               <span class="mp-icon">⚔️</span>
             </div>
-            <h3 class="mp-title">蛋仔魔法割草大乱斗</h3>
-            <p class="mp-desc">类《弹壳特攻队》！拖动摇杆满场风骚走位躲避怪群和巨型 Boss，自动连发星光弹、光剑阵、闪电链，升级秒答触发金色全屏清屏大招！</p>
+            <h3 class="mp-title">弹壳蛋仔割草大乱斗</h3>
+            <p class="mp-desc">广告级满屏爽快割草！摇杆走位躲避动画怪潮，捡全屏吸铁石和核弹清屏，升级秒答触发金色核爆进化，击碎 10 大关底魔王！</p>
             <div class="mp-highlights">
-              <span class="mp-pill">🕹️ 虚拟摇杆</span>
-              <span class="mp-pill">⚡ 金色清屏大招</span>
-              <span class="mp-pill">👹 魔王 Boss</span>
+              <span class="mp-pill">🧲 全屏吸星</span>
+              <span class="mp-pill">💣 核弹清屏</span>
+              <span class="mp-pill">👹 10 大 Boss</span>
             </div>
           </div>
           <div class="mp-cta">
-            <span>🏆 最高 ${hs.survivor_io || 0} 分</span>
-            <span>进场割草 ➡️</span>
+            <span>🔓 已到第 ${(state.unlockedStages && state.unlockedStages.survivor_io) || 1}/10 关</span>
+            <span>选关割草 ➡️</span>
           </div>
         </article>
 
         <article class="mode-portal mp-voxel" data-mode="voxel_3d">
           <div>
             <div class="mp-top">
-              <span class="mp-tag">模式三 · 真 3D 我的世界</span>
+              <span class="mp-tag">模式三 · 5 大真 3D 立体岛屿</span>
               <span class="mp-icon">🧱</span>
             </div>
             <h3 class="mp-title">3D 像素方块大冒险</h3>
-            <p class="mp-desc">真正的 Three.js 3D 立体方块世界！360°自由漫步、踩扁弹跳 3D 史莱姆、攀爬浮空跑酷敲金色❓解锁喷气背包，还能搭立体城堡双端同步！</p>
+            <p class="mp-desc">高清 32px 立体像素世界！樱花树、湖水与冲天光柱，收集旋转 3D 水晶宝石、敲金色❓赢喷气背包、踩扁 3D 史莱姆，还能建 3D 城堡双端同步！</p>
             <div class="mp-highlights">
-              <span class="mp-pill">🌍 真 3D 立体</span>
-              <span class="mp-pill">🚀 喷气背包飞行</span>
-              <span class="mp-pill">🏰 3D 建造同步</span>
+              <span class="mp-pill">🌸 高清 3D</span>
+              <span class="mp-pill">💎 光柱寻宝</span>
+              <span class="mp-pill">🚀 5 大岛屿</span>
             </div>
           </div>
           <div class="mp-cta">
-            <span>🎨 当前 ${curTheme.emoji}${curTheme.name}</span>
-            <span>进入 3D 世界 ➡️</span>
+            <span>🔓 已到第 ${(state.unlockedStages && state.unlockedStages.voxel_3d) || 1}/5 关</span>
+            <span>选岛探险 ➡️</span>
           </div>
         </article>
       </div>`;
@@ -604,6 +657,7 @@ window.AppUI = (function () {
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
         <button class="btn btn-green" id="btnSaveSettings">✅ 保存设置</button>
+        <button class="btn btn-blue" id="btnUnlockAllStages">🔓 一键解锁全 25 关体验</button>
         <button class="btn btn-soft" id="btnGiftCoins">🎁 奖励 60 金币</button>
         <button class="btn btn-soft" id="btnResetAll" style="color:#DC2626">🗑️ 重置全部存档</button>
       </div>`;
@@ -649,6 +703,15 @@ window.AppUI = (function () {
           renderStage();
         });
       }
+      const unlockBtn = body.querySelector('#btnUnlockAllStages');
+      if (unlockBtn) unlockBtn.addEventListener('click', () => {
+        window.GameStore.commit(s => {
+          s.unlockedStages = { runner_3d: 10, survivor_io: 10, voxel_3d: 5 };
+        });
+        window.SoundFX.win();
+        toast('🔓 已解锁全部 25 个关卡！任意地图随时畅玩！');
+        renderStage();
+      });
       const giftBtn = body.querySelector('#btnGiftCoins');
       if (giftBtn) giftBtn.addEventListener('click', () => { window.GameStore.grantReward({ coins: 60 }); window.SoundFX.gacha(); toast('🎁 已奖励 60 金币！'); });
       const resetBtn = body.querySelector('#btnResetAll');

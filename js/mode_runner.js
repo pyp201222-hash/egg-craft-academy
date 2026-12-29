@@ -1,8 +1,20 @@
-// 模式一：《蛋仔极速冲门跑酷》
-// 60FPS 透视三车道高速跑酷 + 霸王龙紧贴追击 + 冲门变蛋仔大军 + 无敌彩虹狂飙 + 零暂停学习融合
+// 模式一：《地铁蛋仔 · 极速冲门大逃亡》（10大主题关卡 + 地铁跑酷立体车厢 + 零重叠直选冲门 + 滑板磁铁）
 window.ModeRunner = (function () {
   let rafId = null;
   let cleanupFns = [];
+
+  const STAGES = [
+    { id: 1, name: '阳光彩虹站', goal: 450, speed: 0.40, sky1: '#1D4ED8', sky2: '#38BDF8', sky3: '#BAE6FD', ground1: '#34D399', ground2: '#10B981', track: '#1E293B', rail: '#FACC15', city: '#60A5FA', train1: '#FF5E7E', train2: '#38BDF8' },
+    { id: 2, name: '糖果梦幻快线', goal: 550, speed: 0.43, sky1: '#DB2777', sky2: '#F472B6', sky3: '#FDE68A', ground1: '#FDA4AF', ground2: '#FB7185', track: '#3B1837', rail: '#FDE047', city: '#F9A8D4', train1: '#F59E0B', train2: '#EC4899' },
+    { id: 3, name: '水晶公主大桥', goal: 650, speed: 0.45, sky1: '#4C1D95', sky2: '#9333EA', sky3: '#F5D0FE', ground1: '#C084FC', ground2: '#A855F7', track: '#241447', rail: '#F472B6', city: '#E9D5FF', train1: '#A855F7', train2: '#F472B6' },
+    { id: 4, name: '侏罗纪火山线', goal: 750, speed: 0.48, sky1: '#7C2D12', sky2: '#EA580C', sky3: '#FDE047', ground1: '#65A30D', ground2: '#4D7C0F', track: '#292524', rail: '#FB923C', city: '#B45309', train1: '#22C55E', train2: '#F97316' },
+    { id: 5, name: '赛博银河列车', goal: 850, speed: 0.50, sky1: '#020617', sky2: '#1E1B4B', sky3: '#4338CA', ground1: '#312E81', ground2: '#1E1B4B', track: '#0F172A', rail: '#22D3EE', city: '#6366F1', train1: '#06B6D4', train2: '#8B5CF6' },
+    { id: 6, name: '极光冰雪特快', goal: 950, speed: 0.53, sky1: '#0F172A', sky2: '#0D9488', sky3: '#99F6E4', ground1: '#E0F2FE', ground2: '#BAE6FD', track: '#1E3A5F', rail: '#38BDF8', city: '#7DD3FC', train1: '#3B82F6', train2: '#2DD4BF' },
+    { id: 7, name: '樱花飞瀑高铁', goal: 1050, speed: 0.55, sky1: '#9D174D', sky2: '#F472B6', sky3: '#FFF1F2', ground1: '#86EFAC', ground2: '#4ADE80', track: '#312138', rail: '#FBCFE8', city: '#F9A8D4', train1: '#FB7185', train2: '#FBBF24' },
+    { id: 8, name: '熔岩地下隧道', goal: 1150, speed: 0.57, sky1: '#450A0A', sky2: '#B91C1C', sky3: '#F97316', ground1: '#57534E', ground2: '#44403C', track: '#1C1917', rail: '#FACC15', city: '#991B1B', train1: '#EF4444', train2: '#F59E0B' },
+    { id: 9, name: '星辰空中王国', goal: 1250, speed: 0.60, sky1: '#1E1B4B', sky2: '#6D28D9', sky3: '#38BDF8', ground1: '#818CF8', ground2: '#6366F1', track: '#17153B', rail: '#FDE047', city: '#A5B4FC', train1: '#8B5CF6', train2: '#38BDF8' },
+    { id: 10, name: '终极宇宙争霸', goal: 1400, speed: 0.63, sky1: '#09090B', sky2: '#581C87', sky3: '#EC4899', ground1: '#4C1D95', ground2: '#2E1065', track: '#09090B', rail: '#F43F5E', city: '#C084FC', train1: '#F43F5E', train2: '#FACC15' }
+  ];
 
   function stop() {
     if (rafId) cancelAnimationFrame(rafId);
@@ -11,57 +23,61 @@ window.ModeRunner = (function () {
     cleanupFns = [];
   }
 
-  function start(container, subject, onExit) {
+  function start(container, subject, onExit, stageNum = 1) {
     stop();
+    window.SoundFX.unlock();
     window.GameStore.startActivity('runner_3d');
 
+    const stageCfg = STAGES[Math.max(0, Math.min(STAGES.length - 1, stageNum - 1))];
     const state = window.GameStore.getState();
     const speedMode = (state.settings && state.settings.runnerSpeed) || 'normal';
-    const baseSpeedMul = speedMode === 'chill' ? 0.78 : (speedMode === 'turbo' ? 1.2 : 1.0);
-
+    const speedMul = speedMode === 'chill' ? 0.8 : (speedMode === 'turbo' ? 1.18 : 1.0);
     const bodyItem = window.ThemesDB.getWardrobeItem(state.avatar.body) || window.ThemesDB.WARDROBE[0];
-    const hatItem = window.ThemesDB.getWardrobeItem(state.avatar.hat);
-    const themeDef = window.ThemesDB.THEMES[state.worldTheme] || window.ThemesDB.THEMES.pets;
-
-    const THEME_STYLES = {
-      pets: { skyTop: '#38BDF8', skyBot: '#BAE6FD', grass1: '#4ADE80', grass2: '#22C55E', prop: '🌻' },
-      princess: { skyTop: '#A855F7', skyBot: '#FBCFE8', grass1: '#F472B6', grass2: '#DB2777', prop: '🏰' },
-      dino: { skyTop: '#F97316', skyBot: '#FED7AA', grass1: '#65A30D', grass2: '#4D7C0F', prop: '🌴' },
-      space: { skyTop: '#0F172A', skyBot: '#312E81', grass1: '#4338CA', grass2: '#3730A3', prop: '🪐' },
-      candy: { skyTop: '#FB7185', skyBot: '#FEF08A', grass1: '#FDA4AF', grass2: '#F43F5E', prop: '🍭' }
-    };
-    const palette = THEME_STYLES[state.worldTheme] || THEME_STYLES.pets;
 
     container.innerHTML = `
       <div class="action-stage" id="runnerStage">
         <canvas id="runnerCanvas" class="action-canvas"></canvas>
 
+        <!-- 顶部进度与状态栏 -->
         <div class="action-hud-top">
           <div class="hud-cluster">
-            <button class="btn btn-sm btn-dark" id="btnRunExit">⬅️ 大厅</button>
-            <div class="hud-chip">📏 <span id="runDist">0</span>m</div>
-            <div class="hud-chip hud-chip-gold">🥚 大军 ×<span id="runSquad">1</span></div>
-            <div class="hud-chip hud-chip-gold">🪙 +<span id="runCoins">0</span></div>
+            <button class="btn btn-sm btn-dark" id="btnRunExit">⬅️ 选关</button>
+            <div class="hud-chip">🚩 第${stageCfg.id}关·${stageCfg.name}</div>
+            <div class="hud-chip hud-chip-gold">🥚 ×<span id="runSquad">2</span></div>
+            <div class="hud-chip hud-chip-gold">🪙 <span id="runCoins">0</span></div>
           </div>
           <div class="hud-cluster">
-            <div class="hud-chip hud-chip-danger" id="runDinoChip">🦖 追击距离：安全</div>
+            <div class="hud-chip" id="runBuffChip" style="display:none"></div>
             <button class="btn btn-sm btn-dark" id="btnRunFs" title="切换全屏">⛶</button>
           </div>
         </div>
 
+        <!-- 关卡终点进度条 -->
+        <div class="stage-progress-wrap">
+          <div class="stage-progress-track">
+            <div id="runProgFill" class="stage-progress-fill" style="width:0%"></div>
+          </div>
+          <span id="runProgTxt" class="stage-progress-txt">0 / ${stageCfg.goal}m 🏁</span>
+        </div>
+
+        <!-- 天空悬停题板（不遮挡跑道、带大号重播英语发音键） -->
         <div id="runnerQBanner" class="runner-q-banner hidden">
-          <div class="rq-sub" id="rqSub">⚡ 冲向正确大门！变身蛋仔大军！</div>
+          <div class="rq-sub" id="rqSub">⚡ 直接点下方 A / B / C 或左右滑屏撞进正确大门！</div>
           <div class="rq-main" id="rqMain"></div>
           <div id="rqAudioWrap" style="margin-top:4px"></div>
         </div>
 
-        <div class="runner-touch-pad">
+        <!-- 零重叠直选冲门大卡片（大门出现时亮起，点哪张瞬间切到对应车道！） -->
+        <div id="runnerChoiceDock" class="runner-choice-dock hidden"></div>
+
+        <!-- 常规滑屏+拇指快捷按钮 -->
+        <div class="runner-touch-pad" id="runnerPad">
           <div class="pad-group">
-            <button class="touch-act-btn" id="padLeft" aria-label="向左换道">⬅️<span class="t-lbl">左滑</span></button>
-            <button class="touch-act-btn" id="padRight" aria-label="向右换道">➡️<span class="t-lbl">右滑</span></button>
+            <button class="touch-act-btn" id="padLeft">⬅️<span class="t-lbl">左道</span></button>
+            <button class="touch-act-btn" id="padRight">➡️<span class="t-lbl">右道</span></button>
           </div>
           <div class="pad-group">
-            <button class="touch-act-btn big-jump" id="padJump" aria-label="跳跃">⬆️<span class="t-lbl">跳跃</span></button>
+            <button class="touch-act-btn big-jump" id="padJump">⬆️<span class="t-lbl">跳跃</span></button>
           </div>
         </div>
 
@@ -75,13 +91,14 @@ window.ModeRunner = (function () {
     const rqSub = container.querySelector('#rqSub');
     const rqMain = container.querySelector('#rqMain');
     const rqAudioWrap = container.querySelector('#rqAudioWrap');
+    const choiceDock = container.querySelector('#runnerChoiceDock');
     const overlayEl = container.querySelector('#runnerOverlay');
 
-    let W = 800, H = 520, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let W = 800, H = 560, dpr = Math.min(window.devicePixelRatio || 1, 2);
     function resize() {
       const rect = stageEl.getBoundingClientRect();
       W = Math.max(300, Math.floor(rect.width));
-      H = Math.max(360, Math.floor(rect.height));
+      H = Math.max(400, Math.floor(rect.height));
       canvas.width = Math.floor(W * dpr);
       canvas.height = Math.floor(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -92,35 +109,33 @@ window.ModeRunner = (function () {
 
     // 游戏状态
     let running = true;
-    let gameOver = false;
+    let ended = false;
     let elapsed = 0;
     let distance = 0;
     let runCoins = 0;
     let gatesCleared = 0;
-    let lane = 1; // 0 左, 1 中, 2 右
+    let lane = 1;
     let laneVisual = 1;
     let jumpY = 0;
     let jumpVy = 0;
-    let squad = 2; // 开局 2 只蛋仔更有安全感，撞门暴涨到十几只超爽！
-    let dinoClose = 0.25; // 0 = 很远安全, 1 = 追上咬到
+    let squad = 2;
+    let hoverboard = 6.0; // 开局赠送 6 秒炫光悬浮滑板，超帅！
+    let magnetTimer = 0;
     let turboTimer = 0;
     let hurtFlash = 0;
     let shakeTime = 0;
     let shakeMag = 0;
-    let speed = 0.42 * baseSpeedMul; // z-units per second
-    let roadScroll = 0;
+    let speed = stageCfg.speed * speedMul;
+    let trackScroll = 0;
 
-    let obstacles = []; // { lane, z, type: 'log'|'wall'|'coin', hit }
-    let gates = [];     // { z, question, labels: [l0,l1,l2], ansLane, resolved }
+    let entities = []; // { lane, z, type: 'train'|'barrier'|'coin'|'magnet'|'board', color1, color2, hit }
+    let activeGate = null; // { z, question, labels:[3], ansLane, resolved }
     let particles = [];
     let popups = [];
-    let props = [];
-    for (let i = 0; i < 12; i++) {
-      props.push({ side: i % 2 === 0 ? -1 : 1, z: i / 12 });
-    }
+    let arches = [0.2, 0.55, 0.9]; // 霓虹隧道拱门
 
-    let nextObsTimer = 1.1;
-    let nextGateTimer = 3.8; // 开局不到4秒立刻来第一波冲门刺激！
+    let nextObsTimer = 0.9;
+    let nextGateTimer = 3.2;
 
     function addShake(mag, time = 0.25) {
       shakeMag = Math.max(shakeMag, mag);
@@ -130,62 +145,72 @@ window.ModeRunner = (function () {
     function spawnParticles(x, y, color, count = 20) {
       for (let i = 0; i < count; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const spd = 90 + Math.random() * 260;
+        const spd = 80 + Math.random() * 280;
         particles.push({
           x, y,
           vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 90,
+          vy: Math.sin(ang) * spd - 100,
           size: 4 + Math.random() * 6,
           color,
-          life: 0.55 + Math.random() * 0.4
+          life: 0.5 + Math.random() * 0.45
         });
       }
     }
 
     function addPopup(x, y, text, color = '#FDE047') {
-      popups.push({ x, y, text, color, life: 1.05 });
+      popups.push({ x, y, text, color, life: 1.1 });
     }
 
-    // 透视投影：z=0 脚下，z=1 远处地平线
-    function project(laneFloat, z, elevation = 0) {
-      const horizonY = H * 0.30;
-      const groundY = H * 0.87;
-      const depth = 1 / (0.28 + z * 2.55); // z=0 -> 3.57, z=1 -> 0.35
-      const norm = (depth - 1 / 2.83) / (1 / 0.28 - 1 / 2.83);
+    function project(laneFloat, z, elev = 0) {
+      const horizonY = H * 0.28;
+      const groundY = H * 0.84;
+      const depth = 1 / (0.26 + z * 2.45);
+      const norm = (depth - 1 / 2.71) / (1 / 0.26 - 1 / 2.71);
       const y = horizonY + (groundY - horizonY) * norm;
-      const roadHalfW = Math.min(W * 0.46, 310) * (0.14 + 0.86 * norm);
-      const laneOffset = (laneFloat - 1) * (roadHalfW * 0.66);
+      const roadHalfW = Math.min(W * 0.49, 360) * (0.16 + 0.84 * norm);
+      const laneSpacing = roadHalfW * 0.67;
       const scale = 0.22 + 0.98 * norm;
       return {
-        x: W * 0.5 + laneOffset,
-        y: y - elevation * scale,
+        x: W * 0.5 + (laneFloat - 1) * laneSpacing,
+        y: y - elev * scale,
         scale,
         roadHalfW,
+        laneSpacing,
         norm
       };
     }
 
-    function moveLane(dir) {
-      if (!running || gameOver) return;
-      const next = Math.max(0, Math.min(2, lane + dir));
-      if (next !== lane) {
-        lane = next;
+    function setLaneDirect(targetLane) {
+      if (!running || ended) return;
+      const clamped = Math.max(0, Math.min(2, targetLane));
+      if (clamped !== lane) {
+        lane = clamped;
         window.SoundFX.whoosh();
+        updateChoiceDockHighlight();
       }
     }
 
+    function moveLane(dir) { setLaneDirect(lane + dir); }
+
     function doJump() {
-      if (!running || gameOver) return;
+      if (!running || ended) return;
       if (jumpY <= 2) {
-        jumpVy = 620;
+        jumpVy = 660;
         window.SoundFX.jump();
       }
+    }
+
+    function updateChoiceDockHighlight() {
+      if (!activeGate) return;
+      choiceDock.querySelectorAll('.rc-btn').forEach(btn => {
+        const l = Number(btn.dataset.lane);
+        btn.classList.toggle('locked-lane', l === lane);
+      });
     }
 
     function spawnGateWave() {
       const curState = window.GameStore.getState();
       const q = window.CurriculumDB.getQuestion(subject, curState.analytics.wrongPool);
-      // 3条赛道只挑 1个正确答案 + 2个干扰项，让7-8岁孩子高速下能一眼看清！
       const rightText = q.options[q.ans];
       const wrongs = q.options.filter((_, idx) => idx !== q.ans).slice(0, 2);
       const three = [rightText, ...wrongs];
@@ -195,502 +220,550 @@ window.ModeRunner = (function () {
       }
       const ansLane = three.indexOf(rightText);
 
-      // 英语题门上显示清晰大图+简词
-      gates.push({
-        z: 1.05,
-        question: q,
-        labels: three,
-        ansLane,
-        resolved: false
-      });
+      activeGate = { z: 1.05, question: q, labels: three, ansLane, resolved: false };
 
-      // 显示顶部天空任务横幅 + 自动播英语发音
       qBanner.classList.remove('hidden');
-      rqSub.textContent = `⚡ ${q.tag || '冲门挑战'} · 快变道撞进正确发光门！`;
+      rqSub.textContent = `⚡ ${q.tag || '冲门挑战'} · 直接点下面 A/B/C 立刻切道撞破大门！`;
       rqMain.textContent = q.q;
       if (q.speakText) {
-        rqAudioWrap.innerHTML = `<button class="btn btn-sm btn-blue" id="btnRunReplayEn">🔊 再听一遍 (${q.speakText})</button>`;
-        const b = rqAudioWrap.querySelector('#btnRunReplayEn');
-        if (b) b.addEventListener('click', () => window.SoundFX.speak(q.speakText, q.speakLang || 'en-US'));
-        window.SoundFX.speak(q.speakText, q.speakLang || 'en-US');
+        rqAudioWrap.innerHTML = `<button class="btn btn-sm btn-blue" id="btnRunSpeak">🔊 听英语 (${q.speakText})</button>`;
+        const sb = rqAudioWrap.querySelector('#btnRunSpeak');
+        if (sb) sb.addEventListener('click', e => { e.stopPropagation(); window.SoundFX.speak(q.speakText, 'en-US'); });
+        window.SoundFX.speak(q.speakText, 'en-US');
       } else {
         rqAudioWrap.innerHTML = '';
       }
+
+      // 渲染零重叠 3 列直选冲门大按钮（红A / 蓝B / 绿C 严格对应左/中/右发光门！）
+      const letters = ['A', 'B', 'C'];
+      choiceDock.classList.remove('hidden');
+      choiceDock.innerHTML = three.map((txt, idx) => `
+        <button class="rc-btn rc-${idx} ${lane === idx ? 'locked-lane' : ''}" data-lane="${idx}">
+          <span class="rc-badge">${letters[idx]}</span>
+          <span class="rc-txt">${txt}</span>
+        </button>`).join('');
+      choiceDock.querySelectorAll('.rc-btn').forEach(btn => {
+        btn.addEventListener('pointerdown', e => {
+          e.stopPropagation();
+          setLaneDirect(Number(btn.dataset.lane));
+        });
+      });
     }
 
-    function spawnObstacleOrCoins() {
-      // 有大门快靠近时不放阻挡物，保证视觉清爽公平
-      if (gates.some(g => !g.resolved && g.z > 0.62)) return;
-
+    function spawnTrackEntity() {
+      if (activeGate && activeGate.z > 0.45) return;
       const r = Math.random();
-      if (r < 0.45) {
-        // 一排金币诱惑
+      if (r < 0.42) {
+        // 一长串炫彩旋转金币
         const l = Math.floor(Math.random() * 3);
-        for (let k = 0; k < 4; k++) {
-          obstacles.push({ lane: l, z: 1.0 + k * 0.08, type: 'coin', hit: false });
+        for (let k = 0; k < 5; k++) {
+          entities.push({ lane: l, z: 1.0 + k * 0.065, type: 'coin', hit: false });
         }
-      } else if (r < 0.78) {
-        // 滚木/尖刺（可跳过去，也可变道）
+      } else if (r < 0.50) {
+        // 炫酷道具：悬浮滑板 或 吸金磁铁
         const l = Math.floor(Math.random() * 3);
-        obstacles.push({ lane: l, z: 1.02, type: 'log', hit: false });
-        if (Math.random() < 0.45) {
-          const l2 = (l + 1 + Math.floor(Math.random() * 2)) % 3;
-          obstacles.push({ lane: l2, z: 1.02, type: 'log', hit: false });
-        }
+        entities.push({ lane: l, z: 1.02, type: Math.random() < 0.5 ? 'board' : 'magnet', hit: false });
+      } else if (r < 0.74) {
+        // 地铁跑酷立体双柱可跳跃栏杆
+        const l = Math.floor(Math.random() * 3);
+        entities.push({ lane: l, z: 1.02, type: 'barrier', hit: false });
       } else {
-        // 高墙（必须左右变道躲避）
+        // 地铁跑酷 3D 立体彩绘高铁车厢（必定留出至少一条安全道！）
         const openLane = Math.floor(Math.random() * 3);
         for (let l = 0; l < 3; l++) {
-          if (l !== openLane && Math.random() < 0.72) {
-            obstacles.push({ lane: l, z: 1.02, type: 'wall', hit: false });
+          if (l !== openLane && Math.random() < 0.75) {
+            entities.push({
+              lane: l,
+              z: 1.04,
+              type: 'train',
+              color1: l % 2 === 0 ? stageCfg.train1 : stageCfg.train2,
+              color2: '#FDE047',
+              hit: false
+            });
           }
         }
       }
     }
 
-    function triggerGameOver() {
-      gameOver = true;
+    function finishRun(victory) {
+      ended = true;
       running = false;
       qBanner.classList.add('hidden');
-      window.SoundFX.boom();
+      choiceDock.classList.add('hidden');
 
-      const finalScore = Math.floor(distance) + gatesCleared * 50;
-      const isNewRecord = window.GameStore.updateHighScore('runner_3d', finalScore);
-      const bonusCoins = Math.max(15, runCoins);
-      window.GameStore.grantReward({ coins: bonusCoins, stars: gatesCleared });
+      const score = Math.floor(distance) + gatesCleared * 60 + (victory ? 200 : 0);
+      const isNew = window.GameStore.updateHighScore('runner_3d', score);
+      const bonus = victory ? 45 + stageCfg.id * 8 : 10;
+      const totalCoins = runCoins + bonus;
+      window.GameStore.grantReward({ coins: totalCoins, stars: victory ? 3 : Math.max(1, gatesCleared) });
+
+      let unlockedNext = false;
+      if (victory && stageCfg.id < STAGES.length) {
+        unlockedNext = window.GameStore.unlockNextStage('runner_3d', stageCfg.id + 1, STAGES.length);
+      }
+
+      if (victory) window.SoundFX.win();
+      else window.SoundFX.boom();
 
       overlayEl.classList.remove('hidden');
       overlayEl.innerHTML = `
         <div class="overlay-panel">
-          <div style="font-size:52px">${gatesCleared >= 3 ? '🏆' : '🦖'}</div>
-          <h2 style="margin:6px 0">${gatesCleared >= 3 ? '超神跑酷大逃亡！' : '哎呀，被霸王龙追上啦！'}</h2>
-          ${isNewRecord ? '<div class="q-tag q-tag-review" style="display:inline-block;margin-bottom:8px">🎉 破个人最高纪录啦！</div>' : ''}
+          <div style="font-size:56px">${victory ? '🏆' : '💥'}</div>
+          <h2 style="margin:6px 0">${victory ? `第 ${stageCfg.id} 关【${stageCfg.name}】完美通关！` : '哎呀撞车啦，差点就到终点！'}</h2>
+          ${unlockedNext ? `<div class="q-tag q-tag-review" style="display:inline-block;margin-bottom:8px">🔓 已解锁第 ${stageCfg.id + 1} 关【${STAGES[stageCfg.id].name}】！</div>` : ''}
+          ${isNew ? '<div class="q-tag" style="display:inline-block;margin-bottom:8px">🎉 破历史最高分！</div>' : ''}
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0">
-            <div class="card" style="padding:10px"><div style="font-size:11px;color:var(--ink-sub)">奔跑距离</div><strong style="font-size:20px">${Math.floor(distance)}m</strong></div>
-            <div class="card" style="padding:10px"><div style="font-size:11px;color:var(--ink-sub)">冲破大门</div><strong style="font-size:20px;color:#16A34A">${gatesCleared} 扇</strong></div>
-            <div class="card" style="padding:10px"><div style="font-size:11px;color:var(--ink-sub)">赚到金币</div><strong style="font-size:20px;color:#D97706">+${bonusCoins} 🪙</strong></div>
+            <div class="card" style="padding:10px"><div style="font-size:11px;color:var(--ink-sub)">冲刺距离</div><strong style="font-size:19px">${Math.floor(distance)}m</strong></div>
+            <div class="card" style="padding:10px"><div style="font-size:11px;color:var(--ink-sub)">冲破大门</div><strong style="font-size:19px;color:#16A34A">${gatesCleared} 扇</strong></div>
+            <div class="card" style="padding:10px"><div style="font-size:11px;color:var(--ink-sub)">获得金币</div><strong style="font-size:19px;color:#D97706">+${totalCoins} 🪙</strong></div>
           </div>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px">
-            <button class="btn btn-primary" id="btnRunAgain">🔥 再跑一局打破纪录！</button>
-            <button class="btn btn-soft" id="btnRunBack">🏠 返回三大模式</button>
+            ${victory && stageCfg.id < STAGES.length ? `<button class="btn btn-green" id="btnNextStage">🚀 挑战第 ${stageCfg.id + 1} 关！</button>` : ''}
+            <button class="btn btn-primary" id="btnRetryStage">🔄 再跑一次本关</button>
+            <button class="btn btn-soft" id="btnBackStages">🗺️ 返回关卡地图</button>
           </div>
         </div>`;
 
-      overlayEl.querySelector('#btnRunAgain').addEventListener('click', () => start(container, subject, onExit));
-      overlayEl.querySelector('#btnRunBack').addEventListener('click', () => { stop(); onExit(); });
+      const nxt = overlayEl.querySelector('#btnNextStage');
+      if (nxt) nxt.addEventListener('click', () => start(container, subject, onExit, stageCfg.id + 1));
+      overlayEl.querySelector('#btnRetryStage').addEventListener('click', () => start(container, subject, onExit, stageCfg.id));
+      overlayEl.querySelector('#btnBackStages').addEventListener('click', () => { stop(); onExit(); });
     }
 
     function update(dt) {
-      if (!running || gameOver) return;
+      if (!running || ended) return;
       elapsed += dt;
 
-      const curSpeed = speed * (turboTimer > 0 ? 1.55 : 1.0);
-      speed = Math.min(0.68 * baseSpeedMul, (0.40 + elapsed * 0.0022) * baseSpeedMul);
-      distance += curSpeed * dt * 42;
-      roadScroll = (roadScroll + curSpeed * dt * 8) % 1;
+      const curSpeed = speed * (turboTimer > 0 ? 1.52 : 1.0);
+      distance += curSpeed * dt * 44;
+      trackScroll = (trackScroll + curSpeed * dt * 11) % 1;
+
+      if (distance >= stageCfg.goal) {
+        finishRun(true);
+        return;
+      }
 
       if (turboTimer > 0) turboTimer = Math.max(0, turboTimer - dt);
+      if (hoverboard > 0) hoverboard = Math.max(0, hoverboard - dt);
+      if (magnetTimer > 0) magnetTimer = Math.max(0, magnetTimer - dt);
       if (hurtFlash > 0) hurtFlash = Math.max(0, hurtFlash - dt * 2.5);
       if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
 
-      // 丝滑变道插值 + 跳跃重力
-      laneVisual += (lane - laneVisual) * Math.min(1, dt * 16);
+      laneVisual += (lane - laneVisual) * Math.min(1, dt * 18);
       if (jumpY > 0 || jumpVy !== 0) {
         jumpY += jumpVy * dt;
-        jumpVy -= 1850 * dt;
-        if (jumpY <= 0) {
-          jumpY = 0;
-          jumpVy = 0;
-        }
+        jumpVy -= 1950 * dt;
+        if (jumpY <= 0) { jumpY = 0; jumpVy = 0; }
       }
 
-      // 霸王龙缓慢甩开
-      dinoClose = Math.max(0.08, dinoClose - dt * (turboTimer > 0 ? 0.14 : 0.025));
+      arches = arches.map(az => {
+        let nz = az - curSpeed * dt;
+        if (nz < -0.05) nz += 1.08;
+        return nz;
+      });
 
-      // 定时刷障碍和冲刺门
       nextObsTimer -= dt;
       if (nextObsTimer <= 0) {
-        spawnObstacleOrCoins();
-        nextObsTimer = Math.max(0.58, 1.15 - elapsed * 0.006);
+        spawnTrackEntity();
+        nextObsTimer = Math.max(0.55, 1.08 - stageCfg.id * 0.035);
       }
 
       nextGateTimer -= dt;
-      if (nextGateTimer <= 0 && !gates.some(g => !g.resolved)) {
+      if (nextGateTimer <= 0 && !activeGate && distance < stageCfg.goal - 90) {
         spawnGateWave();
-        nextGateTimer = 6.8;
+        nextGateTimer = 6.2;
       }
 
-      // 路边景物移动
-      props.forEach(p => {
-        p.z -= curSpeed * dt;
-        if (p.z < -0.05) p.z += 1.08;
-      });
-
-      // 障碍物与金币碰撞
       const playerPos = project(laneVisual, 0.04, jumpY * 0.16);
-      obstacles.forEach(o => {
+
+      // 道具、金币与高铁/栏杆碰撞
+      entities.forEach(o => {
         o.z -= curSpeed * dt;
-        if (!o.hit && o.z <= 0.09 && o.z >= -0.03) {
-          const sameLane = Math.abs(o.lane - laneVisual) < 0.52;
-          if (o.type === 'coin' && (sameLane || turboTimer > 0)) {
+        if (o.hit) return;
+        if (o.type === 'coin' && o.z < 0.24 && o.z > -0.04 && (magnetTimer > 0 || turboTimer > 0 || Math.abs(o.lane - laneVisual) < 0.52)) {
+          o.hit = true;
+          runCoins += 2;
+          window.SoundFX.gem(runCoins % 12);
+          spawnParticles(playerPos.x, playerPos.y - 22, '#FACC15', 5);
+          return;
+        }
+        if (o.z <= 0.09 && o.z >= -0.03 && Math.abs(o.lane - laneVisual) < 0.50) {
+          if (o.type === 'board') {
             o.hit = true;
-            runCoins += 2;
-            window.SoundFX.gem(Math.min(12, runCoins % 12));
-            spawnParticles(playerPos.x, playerPos.y - 20, '#FACC15', 6);
-          } else if (o.type !== 'coin' && sameLane) {
-            if (o.type === 'log' && jumpY > 55) {
-              // 完美跳过！
-              o.hit = true;
-              runCoins += 3;
-              addPopup(playerPos.x, playerPos.y - 60, '完美飞跃 +3🪙', '#4ADE80');
-              window.SoundFX.hop();
-            } else if (turboTimer > 0) {
-              // 无敌撞飞障碍！
-              o.hit = true;
-              runCoins += 5;
-              addShake(8, 0.18);
-              window.SoundFX.smash();
-              spawnParticles(playerPos.x, playerPos.y - 25, '#38BDF8', 18);
-              addPopup(playerPos.x, playerPos.y - 65, '💥 撞飞障碍 +5🪙', '#38BDF8');
+            hoverboard = 10;
+            window.SoundFX.turbo();
+            addPopup(playerPos.x, playerPos.y - 68, '🛹 炫光悬浮滑板！防撞护盾！', '#38BDF8');
+            return;
+          }
+          if (o.type === 'magnet') {
+            o.hit = true;
+            magnetTimer = 9;
+            window.SoundFX.gacha();
+            addPopup(playerPos.x, playerPos.y - 68, '🧲 超级吸金磁铁！', '#F472B6');
+            return;
+          }
+          if (o.type === 'barrier' && jumpY > 52) {
+            o.hit = true;
+            runCoins += 4;
+            window.SoundFX.hop();
+            addPopup(playerPos.x, playerPos.y - 64, '✨ 帅气飞跃 +4🪙', '#4ADE80');
+            return;
+          }
+          if (turboTimer > 0) {
+            o.hit = true;
+            runCoins += 6;
+            addShake(9, 0.18);
+            window.SoundFX.smash();
+            spawnParticles(playerPos.x, playerPos.y - 30, '#38BDF8', 22);
+            addPopup(playerPos.x, playerPos.y - 68, '💥 撞飞列车 +6🪙', '#38BDF8');
+            return;
+          }
+          o.hit = true;
+          if (hoverboard > 0) {
+            hoverboard = 0;
+            addShake(11, 0.25);
+            window.SoundFX.smash();
+            spawnParticles(playerPos.x, playerPos.y - 20, '#38BDF8', 24);
+            addPopup(playerPos.x, playerPos.y - 68, '🛡️ 滑板爆盾抵消撞击！', '#38BDF8');
+          } else {
+            hurtFlash = 1;
+            addShake(14, 0.3);
+            window.SoundFX.hurt();
+            spawnParticles(playerPos.x, playerPos.y - 20, '#FB7185', 22);
+            if (squad > 1) {
+              squad--;
+              addPopup(playerPos.x, playerPos.y - 64, '💥 擦碰啦！蛋仔大军 -1', '#FB7185');
             } else {
-              o.hit = true;
-              hurtFlash = 1;
-              addShake(14, 0.3);
-              window.SoundFX.hurt();
-              spawnParticles(playerPos.x, playerPos.y - 20, '#FB7185', 20);
-              if (squad > 1) {
-                squad = Math.max(1, squad - 1);
-                dinoClose = Math.min(0.95, dinoClose + 0.28);
-                addPopup(playerPos.x, playerPos.y - 60, '💥 撞到啦! 蛋仔-1', '#FB7185');
-              } else {
-                dinoClose += 0.55;
-                if (dinoClose >= 0.98) {
-                  triggerGameOver();
-                } else {
-                  addPopup(playerPos.x, playerPos.y - 60, '🦖 霸王龙逼近！快躲！', '#FB7185');
-                }
-              }
+              finishRun(false);
             }
           }
         }
       });
-      obstacles = obstacles.filter(o => o.z > -0.15 && !o.hit);
+      entities = entities.filter(o => o.z > -0.15 && !o.hit);
 
-      // 发光答案冲刺门判定
-      gates.forEach(g => {
-        // 大门稍微慢一点给二年级充足反应时间 (~4.5秒)
-        g.z -= curSpeed * 0.56 * dt;
-        if (!g.resolved && g.z <= 0.08) {
-          g.resolved = true;
+      // 冲门判定
+      if (activeGate) {
+        activeGate.z -= curSpeed * 0.50 * dt;
+        if (!activeGate.resolved && activeGate.z <= 0.08) {
+          activeGate.resolved = true;
+          const isRight = lane === activeGate.ansLane;
+          window.GameStore.recordAnswer(activeGate.question, isRight);
+
           qBanner.classList.add('hidden');
-          const pickedLane = lane;
-          const isRight = pickedLane === g.ansLane;
-          window.GameStore.recordAnswer(g.question, isRight);
+          choiceDock.classList.add('hidden');
 
           if (isRight) {
             gatesCleared++;
             squad = Math.min(18, squad + 2);
-            runCoins += 15;
+            runCoins += 18;
             turboTimer = 3.2;
-            dinoClose = Math.max(0.05, dinoClose - 0.38);
-            addShake(11, 0.28);
+            addShake(11, 0.26);
             window.SoundFX.turbo();
-            spawnParticles(playerPos.x, playerPos.y - 30, '#FACC15', 32);
-            spawnParticles(playerPos.x, playerPos.y - 30, '#38BDF8', 24);
-            addPopup(W * 0.5, H * 0.42, '🌈 冲门成功！蛋仔大军 +2 · 无敌狂飙！', '#4ADE80');
+            spawnParticles(playerPos.x, playerPos.y - 30, '#FACC15', 30);
+            spawnParticles(playerPos.x, playerPos.y - 30, '#38BDF8', 22);
+            addPopup(W * 0.5, H * 0.38, '🌈 完美破门！蛋仔大军 +2 · 彩虹无敌狂飙！', '#4ADE80');
           } else {
             hurtFlash = 1;
-            addShake(14, 0.32);
+            addShake(13, 0.28);
             window.SoundFX.wrong();
-            spawnParticles(playerPos.x, playerPos.y - 30, '#FB7185', 22);
-            const rightAns = g.labels[g.ansLane];
-            addPopup(W * 0.5, H * 0.40, `⚡ 错啦! 正解是【${rightAns}】`, '#FDE047');
-            if (squad > 1) {
-              squad = Math.max(1, squad - 2);
-              dinoClose = Math.min(0.92, dinoClose + 0.3);
+            const ansTxt = activeGate.labels[activeGate.ansLane];
+            addPopup(W * 0.5, H * 0.38, `⚡ 正解是【${ansTxt}】`, '#FDE047');
+            if (hoverboard > 0) {
+              hoverboard = 0;
+            } else if (squad > 1) {
+              squad = Math.max(1, squad - 1);
             } else {
-              dinoClose += 0.5;
-              if (dinoClose >= 0.98) triggerGameOver();
+              finishRun(false);
             }
           }
+          activeGate = null;
         }
-      });
-      gates = gates.filter(g => g.z > -0.15);
+      }
 
-      // 粒子与飘字
-      particles.forEach(p => {
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.vy += 600 * dt;
-        p.life -= dt;
-      });
+      particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 640 * dt; p.life -= dt; });
       particles = particles.filter(p => p.life > 0);
-
-      popups.forEach(p => { p.y -= 55 * dt; p.life -= dt; });
+      popups.forEach(p => { p.y -= 52 * dt; p.life -= dt; });
       popups = popups.filter(p => p.life > 0);
 
-      // HUD 更新
-      const distEl = container.querySelector('#runDist');
-      const sqEl = container.querySelector('#runSquad');
-      const cnEl = container.querySelector('#runCoins');
-      const dnEl = container.querySelector('#runDinoChip');
-      if (distEl) distEl.textContent = Math.floor(distance);
-      if (sqEl) sqEl.textContent = squad;
-      if (cnEl) cnEl.textContent = runCoins;
-      if (dnEl) {
-        dnEl.textContent = dinoClose > 0.65 ? '🦖 危险！恐龙贴脸啦！' : (dinoClose > 0.35 ? '🦖 恐龙正在追近！' : '🦖 恐龙被甩在后面');
+      // 更新 HUD
+      const pct = Math.min(100, Math.round((distance / stageCfg.goal) * 100));
+      const pf = container.querySelector('#runProgFill');
+      const pt = container.querySelector('#runProgTxt');
+      if (pf) pf.style.width = pct + '%';
+      if (pt) pt.textContent = `${Math.floor(distance)} / ${stageCfg.goal}m 🏁`;
+      const sq = container.querySelector('#runSquad');
+      if (sq) sq.textContent = squad;
+      const cn = container.querySelector('#runCoins');
+      if (cn) cn.textContent = runCoins;
+
+      const buffChip = container.querySelector('#runBuffChip');
+      if (buffChip) {
+        const buffs = [];
+        if (turboTimer > 0) buffs.push(`🌈 无敌 ${Math.ceil(turboTimer)}s`);
+        if (hoverboard > 0) buffs.push(`🛹 滑板 ${Math.ceil(hoverboard)}s`);
+        if (magnetTimer > 0) buffs.push(`🧲 磁铁 ${Math.ceil(magnetTimer)}s`);
+        buffChip.style.display = buffs.length ? 'inline-flex' : 'none';
+        buffChip.textContent = buffs.join(' · ');
       }
-    }
-
-    function drawEggyOnCanvas(x, y, scale, bobPhase, isLeader) {
-      const r = 24 * scale;
-      const bob = Math.abs(Math.sin(bobPhase)) * 7 * scale;
-      ctx.save();
-      ctx.translate(x, y - bob);
-
-      // 阴影
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.beginPath();
-      ctx.ellipse(0, r * 0.95 + bob, r * 0.85, r * 0.32, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 无敌彩虹光环
-      if (turboTimer > 0 && isLeader) {
-        ctx.strokeStyle = `hsl(${(elapsed * 360) % 360}, 95%, 62%)`;
-        ctx.lineWidth = 5 * scale;
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 1.38, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // 蛋仔圆身体
-      ctx.fillStyle = isLeader ? (bodyItem.color || '#FFE599') : '#FFD6E0';
-      ctx.strokeStyle = '#4A2C2A';
-      ctx.lineWidth = Math.max(1.5, 3 * scale);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r, r * 1.08, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // 小眼睛与头饰标志
-      ctx.fillStyle = '#2B1E38';
-      ctx.beginPath();
-      ctx.arc(-r * 0.32, -r * 0.12, r * 0.14, 0, Math.PI * 2);
-      ctx.arc(r * 0.32, -r * 0.12, r * 0.14, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (isLeader && hatItem && hatItem.icon && hatItem.id !== 'hat_none') {
-        ctx.font = `${Math.round(24 * scale)}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(hatItem.icon, 0, -r * 1.15);
-      }
-      ctx.restore();
     }
 
     function draw() {
       ctx.save();
       if (shakeTime > 0) {
-        const dx = (Math.random() - 0.5) * shakeMag;
-        const dy = (Math.random() - 0.5) * shakeMag;
-        ctx.translate(dx, dy);
+        ctx.translate((Math.random() - 0.5) * shakeMag, (Math.random() - 0.5) * shakeMag);
       }
 
-      const horizonY = H * 0.30;
+      const horizonY = H * 0.28;
 
-      // 1. 炫彩天空
+      // 1. 绚丽三色天空 + 城市/城堡天际线剪影
       const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
-      skyGrad.addColorStop(0, palette.skyTop);
-      skyGrad.addColorStop(1, palette.skyBot);
+      skyGrad.addColorStop(0, stageCfg.sky1);
+      skyGrad.addColorStop(0.55, stageCfg.sky2);
+      skyGrad.addColorStop(1, stageCfg.sky3);
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, W, horizonY + 2);
 
-      // 远景彩虹
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-      ctx.lineWidth = 10;
+      // 发光太阳/星球
+      const sunGrad = ctx.createRadialGradient(W * 0.5, horizonY * 0.72, 6, W * 0.5, horizonY * 0.72, 72);
+      sunGrad.addColorStop(0, 'rgba(255, 255, 240, 0.95)');
+      sunGrad.addColorStop(0.4, 'rgba(253, 224, 71, 0.45)');
+      sunGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = sunGrad;
       ctx.beginPath();
-      ctx.arc(W * 0.5, horizonY + 15, Math.min(W * 0.35, 210), Math.PI, 0);
-      ctx.stroke();
+      ctx.arc(W * 0.5, horizonY * 0.72, 72, 0, Math.PI * 2);
+      ctx.fill();
 
-      // 2. 透视草地条纹（极强速度感！）
-      const bands = 14;
+      // 远景城市摩天楼剪影
+      ctx.fillStyle = stageCfg.city;
+      ctx.globalAlpha = 0.42;
+      const bWidths = [34, 48, 28, 56, 40, 30, 52, 36, 44, 32, 46, 38];
+      let bx = 0;
+      for (let i = 0; bx < W; i++) {
+        const bw = bWidths[i % bWidths.length];
+        const bh = 28 + ((i * 23) % 52);
+        ctx.fillRect(bx, horizonY - bh, bw - 3, bh + 2);
+        bx += bw;
+      }
+      ctx.globalAlpha = 1;
+
+      // 2. 高速透视草地/背景地面条纹
+      const bands = 16;
       for (let i = 0; i < bands; i++) {
-        const z1 = (i + roadScroll) / bands;
-        const z2 = (i + 1 + roadScroll) / bands;
+        const z1 = (i + trackScroll) / bands;
+        const z2 = (i + 1 + trackScroll) / bands;
         const p1 = project(1, Math.min(1, z1));
         const p2 = project(1, Math.min(1, z2));
-        ctx.fillStyle = i % 2 === 0 ? palette.grass1 : palette.grass2;
+        ctx.fillStyle = i % 2 === 0 ? stageCfg.ground1 : stageCfg.ground2;
         ctx.fillRect(0, p2.y, W, Math.max(2, p1.y - p2.y + 1));
       }
 
-      // 3. 三车道透视霓虹赛道
-      const topL = project(0, 1);
-      const botL = project(0, 0);
-      const topCenter = project(1, 1);
-      const botCenter = project(1, 0);
-
-      ctx.fillStyle = '#2B2446';
+      // 3. 地铁三轨底座 + 枕木 + 发光金属轨道
+      const topC = project(1, 1);
+      const botC = project(1, 0);
+      ctx.fillStyle = stageCfg.track;
       ctx.beginPath();
-      ctx.moveTo(topCenter.x - topCenter.roadHalfW, topCenter.y);
-      ctx.lineTo(topCenter.x + topCenter.roadHalfW, topCenter.y);
-      ctx.lineTo(botCenter.x + botCenter.roadHalfW, H);
-      ctx.lineTo(botCenter.x - botCenter.roadHalfW, H);
+      ctx.moveTo(topC.x - topC.roadHalfW * 1.06, topC.y);
+      ctx.lineTo(topC.x + topC.roadHalfW * 1.06, topC.y);
+      ctx.lineTo(botC.x + botC.roadHalfW * 1.06, H);
+      ctx.lineTo(botC.x - botC.roadHalfW * 1.06, H);
       ctx.closePath();
       ctx.fill();
 
-      // 赛道发光边线与分道虚线
-      ctx.strokeStyle = turboTimer > 0 ? '#FDE047' : '#FF8FA3';
+      // 枕木横条（极强地铁跑酷动感！）
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+      for (let i = 0; i < 18; i++) {
+        const z = (i + trackScroll) / 18;
+        const p = project(1, z);
+        const hBar = Math.max(1.5, 5 * p.scale);
+        ctx.fillRect(p.x - p.roadHalfW * 0.96, p.y, p.roadHalfW * 1.92, hBar);
+      }
+
+      // 每条车道的双金属铁轨
+      for (let l = 0; l < 3; l++) {
+        [-0.22, 0.22].forEach(off => {
+          const pTop = project(l + off, 1);
+          const pBot = project(l + off, 0);
+          ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(pTop.x, pTop.y);
+          ctx.lineTo(pBot.x, H);
+          ctx.stroke();
+        });
+      }
+
+      // 赛道两侧发光能量护栏
+      ctx.save();
+      ctx.shadowColor = turboTimer > 0 ? '#FDE047' : stageCfg.rail;
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = turboTimer > 0 ? '#FDE047' : stageCfg.rail;
       ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.moveTo(topCenter.x - topCenter.roadHalfW, topCenter.y);
-      ctx.lineTo(botCenter.x - botCenter.roadHalfW, H);
-      ctx.moveTo(topCenter.x + topCenter.roadHalfW, topCenter.y);
-      ctx.lineTo(botCenter.x + botCenter.roadHalfW, H);
+      ctx.moveTo(topC.x - topC.roadHalfW * 1.02, topC.y);
+      ctx.lineTo(botC.x - botC.roadHalfW * 1.02, H);
+      ctx.moveTo(topC.x + topC.roadHalfW * 1.02, topC.y);
+      ctx.lineTo(botC.x + botC.roadHalfW * 1.02, H);
       ctx.stroke();
+      ctx.restore();
 
-      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([14, 14]);
-      [-0.33, 0.33].forEach(frac => {
+      // 4. 疾驰掠过的炫光霓虹拱门灯带
+      arches.slice().sort((a, b) => b - a).forEach(az => {
+        if (az < 0.02 || az > 0.98) return;
+        const p = project(1, az);
+        const archH = 148 * p.scale;
+        ctx.save();
+        ctx.strokeStyle = stageCfg.rail;
+        ctx.globalAlpha = 0.28 + 0.45 * p.norm;
+        ctx.lineWidth = Math.max(2, 6 * p.scale);
         ctx.beginPath();
-        ctx.moveTo(topCenter.x + topCenter.roadHalfW * frac, topCenter.y);
-        ctx.lineTo(botCenter.x + botCenter.roadHalfW * frac, H);
+        ctx.moveTo(p.x - p.roadHalfW * 1.05, p.y);
+        ctx.lineTo(p.x - p.roadHalfW * 1.05, p.y - archH);
+        ctx.lineTo(p.x + p.roadHalfW * 1.05, p.y - archH);
+        ctx.lineTo(p.x + p.roadHalfW * 1.05, p.y);
         ctx.stroke();
+        ctx.restore();
       });
-      ctx.setLineDash([]);
 
-      // 4. 路边快速掠过的主题景物
-      props.slice().sort((a, b) => b.z - a.z).forEach(pr => {
-        const p = project(1 + pr.side * 2.15, pr.z);
-        ctx.font = `${Math.round(38 * p.scale)}px sans-serif`;
+      // 5. 终点拱门（离终点 < 90m 时从远方震撼出现！）
+      const remainM = stageCfg.goal - distance;
+      if (remainM < 90) {
+        const fz = Math.max(0.05, remainM / 90);
+        const fp = project(1, fz);
+        const fh = 130 * fp.scale;
+        ctx.save();
+        ctx.fillStyle = '#FACC15';
+        ctx.fillRect(fp.x - fp.roadHalfW, fp.y - fh, fp.roadHalfW * 2, 26 * fp.scale);
+        ctx.fillStyle = '#1E1B4B';
+        ctx.font = `900 ${Math.max(11, Math.round(18 * fp.scale))}px "Microsoft YaHei", sans-serif`;
         ctx.textAlign = 'center';
-        ctx.textBaseline = 'bottom';
-        ctx.fillText(palette.prop, p.x, p.y);
-      });
+        ctx.fillText('🏁 终点冲刺 🏁', fp.x, fp.y - fh + 19 * fp.scale);
+        ctx.restore();
+      }
 
-      // 5. 按远到近绘制障碍物、金币和冲刺大门
-      const drawList = [];
-      obstacles.forEach(o => drawList.push({ z: o.z, kind: 'obs', item: o }));
-      gates.forEach(g => drawList.push({ z: g.z, kind: 'gate', item: g }));
-      drawList.sort((a, b) => b.z - a.z);
+      // 6. 远到近绘制实体（立体列车、栏杆、金币、滑板磁铁、发光大门）
+      const drawables = entities.map(o => ({ z: o.z, kind: 'ent', item: o }));
+      if (activeGate) drawables.push({ z: activeGate.z, kind: 'gate', item: activeGate });
+      drawables.sort((a, b) => b.z - a.z);
 
-      drawList.forEach(entry => {
-        if (entry.kind === 'obs') {
-          const o = entry.item;
+      drawables.forEach(d => {
+        if (d.kind === 'ent') {
+          const o = d.item;
           const p = project(o.lane, o.z);
           if (o.type === 'coin') {
-            ctx.fillStyle = '#FACC15';
-            ctx.strokeStyle = '#B45309';
-            ctx.lineWidth = 2;
             const r = 13 * p.scale;
-            const spinW = Math.max(0.25, Math.abs(Math.cos(elapsed * 6 + o.z * 10)));
+            const spinW = Math.max(0.28, Math.abs(Math.cos(elapsed * 7 + o.z * 12)));
+            ctx.save();
+            ctx.shadowColor = '#FACC15';
+            ctx.shadowBlur = 8 * p.scale;
+            ctx.fillStyle = '#FDE047';
+            ctx.strokeStyle = '#B45309';
+            ctx.lineWidth = Math.max(1.5, 2.5 * p.scale);
             ctx.beginPath();
-            ctx.ellipse(p.x, p.y - 18 * p.scale, r * spinW, r, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-          } else if (o.type === 'log') {
-            const w = 66 * p.scale;
-            const h = 24 * p.scale;
-            ctx.fillStyle = '#D97706';
-            ctx.strokeStyle = '#78350F';
-            ctx.lineWidth = 3 * p.scale;
+            ctx.ellipse(p.x, p.y - 20 * p.scale, r * spinW, r, 0, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+          } else if (o.type === 'board' || o.type === 'magnet') {
+            const bob = Math.sin(elapsed * 8) * 6 * p.scale;
+            ctx.save();
+            ctx.shadowColor = o.type === 'board' ? '#38BDF8' : '#F472B6';
+            ctx.shadowBlur = 14 * p.scale;
+            ctx.fillStyle = 'rgba(255,255,255,0.92)';
             ctx.beginPath();
-            ctx.roundRect(p.x - w / 2, p.y - h, w, h, 8 * p.scale);
+            ctx.arc(p.x, p.y - 28 * p.scale + bob, 19 * p.scale, 0, Math.PI * 2);
             ctx.fill();
-            ctx.stroke();
-            ctx.font = `${Math.round(16 * p.scale)}px sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.fillText('🪵 跳!', p.x, p.y - h * 0.25);
-          } else if (o.type === 'wall') {
-            const w = 68 * p.scale;
-            const h = 68 * p.scale;
-            ctx.fillStyle = '#EF4444';
-            ctx.strokeStyle = '#FFF';
-            ctx.lineWidth = 3 * p.scale;
-            ctx.beginPath();
-            ctx.roundRect(p.x - w / 2, p.y - h, w, h, 10 * p.scale);
-            ctx.fill();
-            ctx.stroke();
             ctx.font = `${Math.round(24 * p.scale)}px sans-serif`;
             ctx.textAlign = 'center';
-            ctx.fillText('🚧', p.x, p.y - h * 0.42);
+            ctx.textBaseline = 'middle';
+            ctx.fillText(o.type === 'board' ? '🛹' : '🧲', p.x, p.y - 27 * p.scale + bob);
+            ctx.restore();
+          } else if (o.type === 'barrier') {
+            window.GameSprites.drawJumpBarrier(ctx, p.x, p.y, p.laneSpacing * 0.84, 38 * p.scale, p.scale);
+          } else if (o.type === 'train') {
+            window.GameSprites.drawSubwayTrain(ctx, p.x, p.y, p.laneSpacing * 0.88, 92 * p.scale, o.color1, o.color2, p.scale);
           }
         } else {
-          // 发光三道冲刺大门
-          const g = entry.item;
-          const colors = [
-            ['#FF6B8B', '#FF9A5A'],
-            ['#38BDF8', '#3B82F6'],
-            ['#34D399', '#10B981']
+          // 零重叠三道能量玻璃门（严格限制在各自车道宽度内！）
+          const g = d.item;
+          const gateColors = [
+            ['#FF5E7E', '#FF8E53'],
+            ['#38BDF8', '#2563EB'],
+            ['#34D399', '#059669']
           ];
+          const letters = ['A', 'B', 'C'];
           for (let l = 0; l < 3; l++) {
             const p = project(l, g.z);
-            const gw = Math.max(44, p.roadHalfW * 0.6);
-            const gh = 86 * p.scale;
-            const grad = ctx.createLinearGradient(p.x, p.y - gh, p.x, p.y);
-            grad.addColorStop(0, colors[l][0]);
-            grad.addColorStop(1, colors[l][1]);
+            const gw = Math.max(16, p.laneSpacing * 0.84); // 绝不可能和相邻门重叠！
+            const gh = 92 * p.scale;
+            const isSel = l === lane;
 
             ctx.save();
-            ctx.globalAlpha = 0.88;
+            const grad = ctx.createLinearGradient(p.x, p.y - gh, p.x, p.y);
+            grad.addColorStop(0, gateColors[l][0]);
+            grad.addColorStop(1, gateColors[l][1]);
+            ctx.globalAlpha = isSel ? 0.94 : 0.78;
             ctx.fillStyle = grad;
-            ctx.strokeStyle = '#FFFFFF';
-            ctx.lineWidth = Math.max(2, 4 * p.scale);
-            ctx.beginPath();
-            ctx.roundRect(p.x - gw / 2, p.y - gh, gw, gh, 12 * p.scale);
+            ctx.strokeStyle = isSel ? '#FDE047' : '#FFFFFF';
+            ctx.lineWidth = Math.max(1.5, (isSel ? 5 : 3) * p.scale);
+            window.GameSprites.rrect(ctx, p.x - gw / 2, p.y - gh, gw, gh, 12 * p.scale);
             ctx.fill();
             ctx.stroke();
             ctx.globalAlpha = 1;
 
-            // 自适应门上答案字体
-            const lbl = String(g.labels[l] || '');
-            const baseFont = lbl.length > 6 ? 14 : (lbl.length > 3 ? 18 : 24);
-            const fontPx = Math.max(11, Math.round(baseFont * p.scale));
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = `900 ${fontPx}px "Microsoft YaHei", sans-serif`;
+            // 顶部 A / B / C 圆形徽章
+            const badgeR = Math.max(7, 13 * p.scale);
+            ctx.fillStyle = isSel ? '#FDE047' : '#1E1B4B';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y - gh + badgeR + 4 * p.scale, badgeR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = isSel ? '#1E1B4B' : '#FFFFFF';
+            ctx.font = `900 ${Math.max(9, Math.round(14 * p.scale))}px sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.shadowColor = 'rgba(0,0,0,0.45)';
-            ctx.shadowBlur = 4;
-            ctx.fillText(lbl, p.x, p.y - gh * 0.52, gw - 8);
+            ctx.fillText(letters[l], p.x, p.y - gh + badgeR + 4.5 * p.scale);
+
+            // 仅当门宽足够清晰容纳文字时才在门面上绘制答案（远景看底部大卡片，彻底杜绝重叠乱码！）
+            if (gw >= 54) {
+              const lbl = String(g.labels[l] || '');
+              const fontPx = Math.max(11, Math.min(22, Math.floor((gw - 12) / Math.max(2.2, lbl.length * 0.78))));
+              ctx.fillStyle = '#FFFFFF';
+              ctx.font = `900 ${fontPx}px "Microsoft YaHei", sans-serif`;
+              ctx.shadowColor = 'rgba(0,0,0,0.5)';
+              ctx.shadowBlur = 4;
+              ctx.fillText(lbl, p.x, p.y - gh * 0.36, gw - 10);
+            }
             ctx.restore();
           }
         }
       });
 
-      // 6. 蛋仔大军编队（最多渲染 9 只可视蛋仔，超拉风！）
-      const showCount = Math.min(9, squad);
+      // 7. 绘制高精细蛋仔大军主角！
       const leaderPos = project(laneVisual, 0.04, jumpY * 0.16);
+      const showCount = Math.min(9, squad);
       for (let i = showCount - 1; i >= 1; i--) {
         const row = Math.ceil(i / 2);
         const side = i % 2 === 0 ? 1 : -1;
-        drawEggyOnCanvas(
+        window.GameSprites.drawHeroEggy(ctx,
           leaderPos.x + side * (22 + row * 12),
           leaderPos.y + row * 10,
-          0.74,
-          elapsed * 14 + i * 1.1,
-          false
+          0.7,
+          { bodyColor: '#FFD6E0', bellyColor: '#FFF0F5', phase: elapsed * 8 + i, isLeader: false }
         );
       }
-      drawEggyOnCanvas(leaderPos.x, leaderPos.y, 1.05, elapsed * 14, true);
+      window.GameSprites.drawHeroEggy(ctx, leaderPos.x, leaderPos.y, 1.05, {
+        bodyColor: bodyItem.color,
+        bellyColor: bodyItem.belly,
+        hatId: state.avatar.hat,
+        backId: state.avatar.back,
+        phase: elapsed * 9,
+        turbo: turboTimer > 0,
+        hoverboard: hoverboard > 0,
+        isLeader: true
+      });
 
-      // 7. 身后追击的大霸王龙（越危险越大越近！）
-      if (dinoClose > 0.18) {
-        const dinoY = H + 42 - dinoClose * 72;
-        const dinoSize = Math.round(54 + dinoClose * 54);
-        ctx.save();
-        ctx.font = `${dinoSize}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'bottom';
-        const stomp = Math.abs(Math.sin(elapsed * 11)) * 10;
-        ctx.fillText('🦖', leaderPos.x, dinoY - stomp);
-        ctx.restore();
-      }
-
-      // 8. 粒子与飘字
+      // 8. 粒子、飘字与无敌速度线
       particles.forEach(p => {
         ctx.fillStyle = p.color;
-        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.globalAlpha = Math.max(0, p.life * 1.4);
         ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
       });
       ctx.globalAlpha = 1;
@@ -698,7 +771,7 @@ window.ModeRunner = (function () {
       popups.forEach(p => {
         ctx.save();
         ctx.globalAlpha = Math.min(1, p.life * 1.4);
-        ctx.font = '900 20px "Microsoft YaHei", sans-serif';
+        ctx.font = '900 19px "Microsoft YaHei", sans-serif';
         ctx.textAlign = 'center';
         ctx.strokeStyle = '#1E1B4B';
         ctx.lineWidth = 4;
@@ -708,71 +781,62 @@ window.ModeRunner = (function () {
         ctx.restore();
       });
 
-      // 9. 无敌速度线 & 受伤红闪
       if (turboTimer > 0) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.38)';
         ctx.lineWidth = 3;
         for (let i = 0; i < 8; i++) {
           const sx = i < 4 ? 14 + i * 16 : W - 14 - (i - 4) * 16;
-          const sy = ((elapsed * 900 + i * 130) % H);
-          ctx.beginPath();
-          ctx.moveTo(sx, sy);
-          ctx.lineTo(sx, sy + 55);
-          ctx.stroke();
+          const sy = (elapsed * 960 + i * 120) % H;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy + 60); ctx.stroke();
         }
       }
       if (hurtFlash > 0) {
-        ctx.fillStyle = `rgba(239, 68, 68, ${hurtFlash * 0.35})`;
+        ctx.fillStyle = `rgba(239, 68, 68, ${hurtFlash * 0.36})`;
         ctx.fillRect(0, 0, W, H);
       }
       ctx.restore();
     }
 
-    // 绑定全平台输入：键盘 + 滑屏手势 + 底部拇指大按钮
-    const onKeyDown = e => {
+    // 绑定全平台精准控制（滑屏 + 点左中右直达车道 + 底部A/B/C直选 + 键盘 1/2/3/方向键）
+    const onKD = e => {
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLane(-1);
       else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveLane(1);
-      else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
-        e.preventDefault();
-        doJump();
-      }
+      else if (e.key === '1') setLaneDirect(0);
+      else if (e.key === '2') setLaneDirect(1);
+      else if (e.key === '3') setLaneDirect(2);
+      else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') { e.preventDefault(); doJump(); }
     };
-    window.addEventListener('keydown', onKeyDown);
-    cleanupFns.push(() => window.removeEventListener('keydown', onKeyDown));
+    window.addEventListener('keydown', onKD);
+    cleanupFns.push(() => window.removeEventListener('keydown', onKD));
 
-    let touchStartX = 0, touchStartY = 0;
-    const onPointerDown = e => {
-      if (e.target.closest('button')) return;
-      touchStartX = e.clientX;
-      touchStartY = e.clientY;
-    };
-    const onPointerUp = e => {
-      if (e.target.closest('button')) return;
-      const dx = e.clientX - touchStartX;
-      const dy = e.clientY - touchStartY;
-      if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy)) {
+    let sx = 0, sy = 0;
+    const onPD = e => { sx = e.clientX; sy = e.clientY; };
+    const onPU = e => {
+      const dx = e.clientX - sx;
+      const dy = e.clientY - sy;
+      if (Math.abs(dx) > 26 && Math.abs(dx) > Math.abs(dy)) {
         moveLane(dx > 0 ? 1 : -1);
-      } else if (dy < -28) {
+      } else if (dy < -26) {
         doJump();
-      } else if (Math.abs(dx) < 18 && Math.abs(dy) < 18) {
-        // 轻点左半屏向左，右半屏向右，超符合小孩直觉
+      } else if (Math.abs(dx) < 20 && Math.abs(dy) < 20) {
+        // 轻点左/中/右任意赛道直接飞到该车道！（彻底解决“点大门切不过去”！）
         const rect = canvas.getBoundingClientRect();
-        const relX = (e.clientX - rect.left) / rect.width;
-        if (relX < 0.35) moveLane(-1);
-        else if (relX > 0.65) moveLane(1);
-        else doJump();
+        const rel = (e.clientX - rect.left) / rect.width;
+        if (rel < 0.34) setLaneDirect(0);
+        else if (rel > 0.66) setLaneDirect(2);
+        else setLaneDirect(1);
       }
     };
-    canvas.addEventListener('pointerdown', onPointerDown);
-    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointerdown', onPD);
+    canvas.addEventListener('pointerup', onPU);
     cleanupFns.push(() => {
-      canvas.removeEventListener('pointerdown', onPointerDown);
-      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointerdown', onPD);
+      canvas.removeEventListener('pointerup', onPU);
     });
 
-    container.querySelector('#padLeft').addEventListener('click', () => moveLane(-1));
-    container.querySelector('#padRight').addEventListener('click', () => moveLane(1));
-    container.querySelector('#padJump').addEventListener('click', doJump);
+    container.querySelector('#padLeft').addEventListener('pointerdown', e => { e.stopPropagation(); moveLane(-1); });
+    container.querySelector('#padRight').addEventListener('pointerdown', e => { e.stopPropagation(); moveLane(1); });
+    container.querySelector('#padJump').addEventListener('pointerdown', e => { e.stopPropagation(); doJump(); });
     container.querySelector('#btnRunExit').addEventListener('click', () => { stop(); onExit(); });
     container.querySelector('#btnRunFs').addEventListener('click', () => window.AppUI.toggleFullscreen());
 
@@ -782,10 +846,10 @@ window.ModeRunner = (function () {
       lastTs = now;
       update(dt);
       draw();
-      if (!gameOver) rafId = requestAnimationFrame(loop);
+      if (!ended) rafId = requestAnimationFrame(loop);
     }
     rafId = requestAnimationFrame(loop);
   }
 
-  return { start, stop };
+  return { STAGES, start, stop };
 })();

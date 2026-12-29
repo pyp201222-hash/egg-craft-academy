@@ -1,30 +1,29 @@
-// 轻量离线加速 Service Worker（支持安卓原生“安装到桌面全屏 App” + 弱网秒开）
-const CACHE_NAME = 'eggcraft-v3';
+// 轻量离线加速 Service Worker v4（支持安卓原生全屏 App + 自动更新）
+const CACHE_NAME = 'eggcraft-v4';
 const PRECACHE = [
   './',
   './index.html',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './css/styles.css?v=3',
-  './vendor/three.min.js?v=3',
-  './js/sound.js?v=3',
-  './js/qrcode.js?v=3',
-  './js/themes.js?v=3',
-  './js/curriculum.js?v=3',
-  './js/storage.js?v=3',
-  './js/avatar.js?v=3',
-  './js/mode_runner.js?v=3',
-  './js/mode_survivor.js?v=3',
-  './js/mode_voxel3d.js?v=3',
-  './js/app.js?v=3'
+  './css/styles.css?v=4',
+  './vendor/three.min.js?v=4',
+  './js/sound.js?v=4',
+  './js/qrcode.js?v=4',
+  './js/themes.js?v=4',
+  './js/curriculum.js?v=4',
+  './js/storage.js?v=4',
+  './js/avatar.js?v=4',
+  './js/sprites.js?v=4',
+  './js/mode_runner.js?v=4',
+  './js/mode_survivor.js?v=4',
+  './js/mode_voxel3d.js?v=4',
+  './js/app.js?v=4'
 ];
 
 self.addEventListener('install', event => {
   self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE).catch(() => {}))
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE).catch(() => {})));
 });
 
 self.addEventListener('activate', event => {
@@ -35,12 +34,11 @@ self.addEventListener('activate', event => {
   );
 });
 
-// 网络优先，断网/慢网兜底缓存（保证每次更新立刻生效，同时二次打开飞快）
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.pathname.startsWith('/api/') || url.hostname === 'api.github.com') return;
+  if (url.pathname.startsWith('/api/') || url.hostname === 'api.github.com' || url.hostname.includes('youdao.com')) return;
 
   event.respondWith(
     fetch(req)
