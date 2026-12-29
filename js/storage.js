@@ -33,8 +33,9 @@ window.GameStore = (function () {
         survivor_io: 1,
         voxel_3d: 1
       },
-      // 3D 方块世界玩家自定义放置/拆除增量（双端同步立体城堡！）
+      // 3D 方块世界 5 座岛屿各自独立的自定义建造存档（双端自动同步！）
       voxels3d: {},
+      voxels3dByStage: {},
       settings: {
         muted: false,
         bgmMuted: false,
@@ -100,6 +101,11 @@ window.GameStore = (function () {
     merged.unlockedStages = Object.assign({}, def.unlockedStages, loaded.unlockedStages || {});
     merged.inventory = Object.assign({}, def.inventory, loaded.inventory);
     merged.voxels3d = Object.assign({}, loaded.voxels3d || {});
+    merged.voxels3dByStage = Object.assign({}, loaded.voxels3dByStage || {});
+    // 兼容迁移：把早期第 1 关的 voxels3d 无缝保留到第 1 岛存档里
+    if (Object.keys(merged.voxels3d).length > 0 && !merged.voxels3dByStage['1']) {
+      merged.voxels3dByStage['1'] = Object.assign({}, merged.voxels3d);
+    }
     merged.ownedWardrobe = Array.from(new Set([...def.ownedWardrobe, ...(loaded.ownedWardrobe || [])]));
     merged.analytics = Object.assign({}, def.analytics, loaded.analytics || {});
     merged.analytics.games = Object.assign({}, def.analytics.games, (loaded.analytics && loaded.analytics.games) || {});

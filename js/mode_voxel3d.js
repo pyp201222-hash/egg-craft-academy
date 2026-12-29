@@ -227,11 +227,13 @@ window.ModeVoxel3D = (function () {
           <div class="hud-cluster">
             <button class="btn btn-sm btn-dark" id="btnVoxExit">⬅️ 选关</button>
             <div class="hud-chip">🌍 第${stageCfg.id}关·${stageCfg.name}</div>
-            <div class="hud-chip hud-chip-gold">💎 宝石 <span id="voxGems">0</span>/${stageCfg.goalGems}</div>
-            <div class="hud-chip" id="voxJetChip">🚀 敲❓得喷气背包</div>
+            <div class="hud-chip hud-chip-gold">💎 <span id="voxGems">0</span>/${stageCfg.goalGems}</div>
+            <div class="hud-chip" id="voxSaveBadge" style="border-color:#4ADE80;color:#86EFAC">💾 已自动保存</div>
+            <div class="hud-chip" id="voxJetChip">✨ 找发光3D晶石得道具</div>
           </div>
           <div class="hud-cluster">
             <button class="btn btn-sm btn-dark" id="btnVoxResetPos">🧭 复位</button>
+            <button class="btn btn-sm btn-dark" id="btnVoxResetIsland" title="恢复本岛初始地形">🧹 重置本岛</button>
             <button class="btn btn-sm btn-dark" id="btnVoxFs" title="切换全屏">⛶</button>
           </div>
         </div>
@@ -322,6 +324,22 @@ window.ModeVoxel3D = (function () {
       }
     }
 
+    const stageKey = String(stageCfg.id);
+    let saveFlashTimer = null;
+
+    function flashSaveBadge() {
+      const el = container.querySelector('#voxSaveBadge');
+      if (!el) return;
+      el.textContent = '💾 刚刚已保存 ✓';
+      el.style.background = 'rgba(22, 163, 74, 0.88)';
+      if (saveFlashTimer) clearTimeout(saveFlashTimer);
+      saveFlashTimer = setTimeout(() => {
+        el.textContent = '💾 已自动保存';
+        el.style.background = '';
+      }, 1100);
+    }
+    cleanupFns.push(() => { if (saveFlashTimer) clearTimeout(saveFlashTimer); });
+
     function setVoxel(x, y, z, type, saveDelta = false) {
       const k = keyOf(x, y, z);
       const old = voxelMap.get(k);
@@ -339,8 +357,14 @@ window.ModeVoxel3D = (function () {
         voxelMap.set(k, { type, mesh });
         meshes.push(mesh);
       }
-      if (saveDelta && stageCfg.id === 1) {
-        window.GameStore.commit(s => { s.voxels3d[k] = type || null; });
+      if (saveDelta) {
+        window.GameStore.commit(s => {
+          if (!s.voxels3dByStage) s.voxels3dByStage = {};
+          if (!s.voxels3dByStage[stageKey]) s.voxels3dByStage[stageKey] = {};
+          s.voxels3dByStage[stageKey][k] = type || null;
+          if (stageKey === '1') s.voxels3d[k] = type || null;
+        });
+        flashSaveBadge();
       }
     }
 
@@ -398,14 +422,13 @@ window.ModeVoxel3D = (function () {
     // 黄金 "?" 幸运方块
     [[0, 2, -1], [-2, 4, -6], [4, 8, -2], [5, 2, 5]].forEach(([lx, ly, lz]) => setVoxel(lx, ly, lz, 'lucky', false));
 
-    // 第 1 关加载玩家双端同步的 3D 自由建造方块
-    if (stageCfg.id === 1) {
-      const saved = window.GameStore.getState().voxels3d || {};
-      Object.keys(saved).forEach(k => {
-        const p = k.split(',').map(Number);
-        if (p.length === 3) setVoxel(p[0], p[1], p[2], saved[k], false);
-      });
-    }
+    // 加载当前岛屿（第 1~5 关全部独立支持！）之前保存的 3D 自由建造方块
+    const stAll = window.GameStore.getState();
+    const saved = (stAll.voxels3dByStage && stAll.voxels3dByStage[stageKey]) || (stageKey === '1' ? stAll.voxels3d : null) || {};
+    Object.keys(saved).forEach(k => {
+      const p = k.split(',').map(Number);
+      if (p.length === 3) setVoxel(p[0], p[1], p[2], saved[k], false);
+    });
 
     // 旋转发光 3D 水晶宝石 + 冲天引导光柱（目标感极强！）
     const gemSpots = [
@@ -711,6 +734,16 @@ window.ModeVoxel3D = (function () {
     container.querySelector('#btnVoxExit').addEventListener('click', () => { stop(); onExit(); });
     container.querySelector('#btnVoxFs').addEventListener('click', () => window.AppUI.toggleFullscreen());
     container.querySelector('#btnVoxResetPos').addEventListener('click', () => { player.x = 0; player.y = 3; player.z = 4; player.vy = 0; window.SoundFX.hop(); });
+    container.querySelector('#btnVoxResetIsland').addEventListener('click', () => {
+      if (!window.confirm(`确定清空【第${stageCfg.id}关·${stageCfg.name}】里自己搭建的方块，恢复初始岛屿吗？`)) return;
+      window.GameStore.commit(s => {
+        if (s.voxels3dByStage) delete s.voxels3dByStage[stageKey];
+        if (stageKey === '1') s.voxels3d = {};
+      });
+      window.SoundFX.click();
+      window.AppUI.toast('🧹 已恢复本岛初始地形！');
+      start(container, subject, onExit, stageCfg.id);
+    });
 
     function selectSlot(id) {
       selectedBlock = id;
