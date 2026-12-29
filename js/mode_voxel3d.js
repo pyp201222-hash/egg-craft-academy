@@ -203,6 +203,7 @@ window.ModeVoxel3D = (function () {
   function start(container, subject, onExit, stageNum = 1) {
     stop();
     window.SoundFX.unlock();
+    window.SoundFX.playBgm('voxel');
     window.GameStore.startActivity('voxel_3d');
 
     const stageCfg = STAGES[Math.max(0, Math.min(STAGES.length - 1, stageNum - 1))];
@@ -210,6 +211,9 @@ window.ModeVoxel3D = (function () {
     const BUILDABLE = ['grass', 'wood', 'princess', 'candy', 'dino', 'space', 'sakura', 'glow'];
     let selectedBlock = stageCfg.tower || 'princess';
     let jetpackTime = 0;
+    let speedBoostTime = 0;  // 3D 疾风晶石加速
+    let superJumpTime = 0;   // 3D 超级弹簧跳（直接跃上城堡顶！）
+    let doubleCoinTime = 0;  // 3D 双倍幸运星
     let collectedGems = 0;
     let paused = false;
     let stageDone = false;
@@ -400,6 +404,21 @@ window.ModeVoxel3D = (function () {
       beam.position.set(gx, gy + 5, gz);
       scene.add(beam);
       return { mesh, beam, baseY: gy, collected: false, col };
+    });
+
+    // 4 颗 3D 关卡特殊道具晶石（加速风火轮 / 超级弹簧跳 / 火箭飞行宝珠 / 双倍幸运星，捡完 18 秒后自动刷新！）
+    const orbGeo = new THREE.DodecahedronGeometry(0.45, 0);
+    const orbSpecs = [
+      { kind: 'speed', pos: [-3, 1.5, 0], col: 0x22d3ee, msg: '⚡ 拾取【3D 疾风晶石】！15 秒风火轮极速奔跑！' },
+      { kind: 'superjump', pos: [2, 1.5, 2], col: 0x4ade80, msg: '🦘 拾取【超级弹簧晶石】！15 秒一跳 4 格直上屋顶！' },
+      { kind: 'jetpack', pos: [-4, 1.5, -5], col: 0xf97316, msg: '🚀 拾取【火箭飞行宝珠】！18 秒自由飞天！' },
+      { kind: 'star2x', pos: [6, 1.5, -2], col: 0xfacc15, msg: '⭐ 拾取【双倍幸运星】！18 秒踩怪与宝石金币 ×2！' }
+    ];
+    const powerOrbs = orbSpecs.map(sp => {
+      const m = new THREE.Mesh(orbGeo, new THREE.MeshLambertMaterial({ color: sp.col, emissive: new THREE.Color(sp.col).multiplyScalar(0.65) }));
+      m.position.set(sp.pos[0], sp.pos[1], sp.pos[2]);
+      scene.add(m);
+      return Object.assign({ mesh: m, baseY: sp.pos[1], respawn: 0 }, sp);
     });
 
     // 4 只可爱立体 3D 弹跳史莱姆
@@ -643,7 +662,7 @@ window.ModeVoxel3D = (function () {
       dom.removeEventListener('pointerup', onPU);
       dom.removeEventListener('pointercancel', onPU);
       dom.removeEventListener('contextmenu', onCtx);
-      renderer.dispose(); boxGeo.dispose(); shardGeo.dispose(); gemGeo.dispose(); beamGeo.dispose(); cloudGeo.dispose();
+      renderer.dispose(); boxGeo.dispose(); shardGeo.dispose(); gemGeo.dispose(); beamGeo.dispose(); cloudGeo.dispose(); orbGeo.dispose();
     });
 
     container.querySelectorAll('.dpad-btn').forEach(btn => {
@@ -675,6 +694,9 @@ window.ModeVoxel3D = (function () {
       if (paused) return;
       elapsed += dt;
       if (jetpackTime > 0) jetpackTime = Math.max(0, jetpackTime - dt);
+      if (speedBoostTime > 0) speedBoostTime = Math.max(0, speedBoostTime - dt);
+      if (superJumpTime > 0) superJumpTime = Math.max(0, superJumpTime - dt);
+      if (doubleCoinTime > 0) doubleCoinTime = Math.max(0, doubleCoinTime - dt);
 
       let fwd = 0, right = 0;
       if (keys['KeyW'] || keys['ArrowUp'] || dpad.fwd) fwd += 1;
@@ -682,10 +704,11 @@ window.ModeVoxel3D = (function () {
       if (keys['KeyD'] || keys['ArrowRight'] || dpad.right) right += 1;
       if (keys['KeyA'] || keys['ArrowLeft'] || dpad.left) right -= 1;
 
+      const moveSpd = speedBoostTime > 0 ? 9.4 : 5.6;
       const sinY = Math.sin(player.yaw), cosY = Math.cos(player.yaw);
       let dx = (-sinY * fwd + cosY * right), dz = (-cosY * fwd - sinY * right);
       const len = Math.hypot(dx, dz);
-      if (len > 0.01) { dx = (dx / len) * 5.6 * dt; dz = (dz / len) * 5.6 * dt; }
+      if (len > 0.01) { dx = (dx / len) * moveSpd * dt; dz = (dz / len) * moveSpd * dt; }
 
       const nx = Math.max(-9.2, Math.min(9.2, player.x + dx));
       if (!hasSolidAt(nx, player.y - 0.5, player.z) && !hasSolidAt(nx, player.y - 1.2, player.z)) player.x = nx;
@@ -693,8 +716,8 @@ window.ModeVoxel3D = (function () {
       if (!hasSolidAt(player.x, player.y - 0.5, nz) && !hasSolidAt(player.x, player.y - 1.2, nz)) player.z = nz;
 
       const wantJump = keys['Space'] || dpad.jump;
-      if (wantJump && jetpackTime > 0) { player.vy = 5.8; player.onGround = false; }
-      else if (wantJump && player.onGround) { player.vy = 7.6; player.onGround = false; window.SoundFX.jump(); }
+      if (wantJump && jetpackTime > 0) { player.vy = 6.2; player.onGround = false; }
+      else if (wantJump && player.onGround) { player.vy = superJumpTime > 0 ? 11.4 : 7.6; player.onGround = false; window.SoundFX.jump(); }
 
       player.vy -= 20 * dt;
       const ny = player.y + player.vy * dt;
@@ -726,10 +749,35 @@ window.ModeVoxel3D = (function () {
           scene.remove(g.beam);
           collectedGems++;
           spawnShards(g.mesh.position.x, g.mesh.position.y, g.mesh.position.z, g.col);
-          window.GameStore.grantReward({ coins: 15 });
+          const gain = doubleCoinTime > 0 ? 30 : 15;
+          window.GameStore.grantReward({ coins: gain });
           window.SoundFX.gacha();
-          window.AppUI.toast(`💎 集齐第 ${collectedGems}/${stageCfg.goalGems} 颗水晶宝石！+15🪙`, 1500);
+          window.AppUI.toast(`💎 集齐第 ${collectedGems}/${stageCfg.goalGems} 颗水晶宝石！+${gain}🪙`, 1500);
           if (!stageDone && collectedGems >= stageCfg.goalGems) showStageClear();
+        }
+      });
+
+      // 3D 特殊道具晶石旋转与拾取
+      powerOrbs.forEach(orb => {
+        if (orb.respawn > 0) {
+          orb.respawn -= dt;
+          if (orb.respawn <= 0) orb.mesh.visible = true;
+          return;
+        }
+        orb.mesh.rotation.x += dt * 1.8;
+        orb.mesh.rotation.y += dt * 2.5;
+        orb.mesh.position.y = orb.baseY + Math.sin(elapsed * 4 + orb.pos[0]) * 0.25;
+        const d = Math.hypot(orb.mesh.position.x - player.x, orb.mesh.position.z - player.z);
+        if (d < 1.25 && Math.abs(orb.mesh.position.y - (player.y - 0.6)) < 1.6) {
+          orb.respawn = 18;
+          orb.mesh.visible = false;
+          spawnShards(orb.mesh.position.x, orb.mesh.position.y, orb.mesh.position.z, orb.col);
+          window.SoundFX.turbo();
+          if (orb.kind === 'speed') speedBoostTime = 15;
+          else if (orb.kind === 'superjump') superJumpTime = 15;
+          else if (orb.kind === 'jetpack') jetpackTime = 18;
+          else if (orb.kind === 'star2x') doubleCoinTime = 18;
+          window.AppUI.toast(orb.msg, 2200);
         }
       });
 
@@ -776,7 +824,14 @@ window.ModeVoxel3D = (function () {
       const gm = container.querySelector('#voxGems');
       if (gm) gm.textContent = collectedGems;
       const jt = container.querySelector('#voxJetChip');
-      if (jt) jt.textContent = jetpackTime > 0 ? `🚀 飞行背包 ${Math.ceil(jetpackTime)}s` : '🚀 敲❓得喷气背包';
+      if (jt) {
+        const bs = [];
+        if (jetpackTime > 0) bs.push(`🚀 飞天 ${Math.ceil(jetpackTime)}s`);
+        if (speedBoostTime > 0) bs.push(`⚡ 疾风 ${Math.ceil(speedBoostTime)}s`);
+        if (superJumpTime > 0) bs.push(`🦘 弹簧跳 ${Math.ceil(superJumpTime)}s`);
+        if (doubleCoinTime > 0) bs.push(`⭐×2 ${Math.ceil(doubleCoinTime)}s`);
+        jt.textContent = bs.length ? bs.join(' · ') : '✨ 找发光3D晶石得道具';
+      }
     }
 
     function loop(now) {

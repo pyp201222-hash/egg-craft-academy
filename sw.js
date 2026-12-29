@@ -1,24 +1,24 @@
-// 轻量离线加速 Service Worker v5（支持安卓原生全屏 App + 自动更新）
-const CACHE_NAME = 'eggcraft-v5';
+// 轻量离线加速 Service Worker v6（支持安卓原生全屏 App + 自动更新）
+const CACHE_NAME = 'eggcraft-v6';
 const PRECACHE = [
   './',
   './index.html',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './css/styles.css?v=5',
-  './vendor/three.min.js?v=5',
-  './js/sound.js?v=5',
-  './js/qrcode.js?v=5',
-  './js/themes.js?v=5',
-  './js/curriculum.js?v=5',
-  './js/storage.js?v=5',
-  './js/avatar.js?v=5',
-  './js/sprites.js?v=5',
-  './js/mode_runner.js?v=5',
-  './js/mode_survivor.js?v=5',
-  './js/mode_voxel3d.js?v=5',
-  './js/app.js?v=5'
+  './css/styles.css?v=6',
+  './vendor/three.min.js?v=6',
+  './js/sound.js?v=6',
+  './js/qrcode.js?v=6',
+  './js/themes.js?v=6',
+  './js/curriculum.js?v=6',
+  './js/storage.js?v=6',
+  './js/avatar.js?v=6',
+  './js/sprites.js?v=6',
+  './js/mode_runner.js?v=6',
+  './js/mode_survivor.js?v=6',
+  './js/mode_voxel3d.js?v=6',
+  './js/app.js?v=6'
 ];
 
 self.addEventListener('install', event => {

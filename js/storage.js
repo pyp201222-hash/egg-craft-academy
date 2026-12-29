@@ -37,6 +37,7 @@ window.GameStore = (function () {
       voxels3d: {},
       settings: {
         muted: false,
+        bgmMuted: false,
         speechRate: 0.85,
         runnerSpeed: 'normal', // 'chill' | 'normal' | 'turbo'
         eyeCareMinutes: 20
@@ -372,6 +373,7 @@ window.GameStore = (function () {
               subject: sub || 'math',
               tag: question.tag || '',
               q: question.q,
+              visualHtml: question.visualHtml || '',
               options: question.options,
               ans: question.ans,
               tip: question.tip || '',

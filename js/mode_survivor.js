@@ -26,6 +26,7 @@ window.ModeSurvivor = (function () {
   function start(container, subject, onExit, stageNum = 1) {
     stop();
     window.SoundFX.unlock();
+    window.SoundFX.playBgm('survivor');
     window.GameStore.startActivity('survivor_io');
 
     const stageCfg = STAGES[Math.max(0, Math.min(STAGES.length - 1, stageNum - 1))];
@@ -45,6 +46,7 @@ window.ModeSurvivor = (function () {
             <div class="hud-chip hud-chip-gold">🪙 <span id="survCoins">0</span></div>
           </div>
           <div class="hud-cluster">
+            <div class="hud-chip" id="survBuffChip" style="display:none"></div>
             <div class="hud-chip hud-chip-danger">❤️ <span id="survHp">100</span>%</div>
             <button class="btn btn-sm btn-dark" id="btnSurvFs" title="切换全屏">⛶</button>
           </div>
@@ -58,8 +60,8 @@ window.ModeSurvivor = (function () {
           <span id="survProgTxt" class="stage-progress-txt">👹 Boss 倒计时 ${stageCfg.bossAt}s</span>
         </div>
 
-        <div style="position:absolute;bottom:calc(10px + var(--safe-bottom));left:50%;transform:translateX(-50%);z-index:12;background:rgba(15,12,30,0.7);color:#FFF;padding:4px 12px;border-radius:999px;font-size:11.5px;font-weight:800;pointer-events:none;white-space:nowrap">
-          🕹️ 按住屏幕任意处拖动走位 ｜ 捡 🧲全屏吸星 / 💣核弹清屏 / 🍗回血烤鸡！
+        <div style="position:absolute;bottom:calc(10px + var(--safe-bottom));left:50%;transform:translateX(-50%);z-index:12;background:rgba(15,12,30,0.72);color:#FFF;padding:4px 12px;border-radius:999px;font-size:11.5px;font-weight:800;pointer-events:none;white-space:nowrap">
+          🕹️ 拖动走位 ｜ 6 大道具：🧲吸星 💣核弹 ❄️冰冻 🛡️无敌盾 ⚡加特林 🍗烤鸡！
         </div>
 
         <div id="survOverlay" class="action-overlay hidden"></div>
@@ -110,11 +112,14 @@ window.ModeSurvivor = (function () {
     let bossRef = null;
     let shakeTime = 0, shakeMag = 0;
     let screenFlash = 0;
+    let freezeTimer = 0;  // 极地冰冻时钟：全场怪兽冻住6秒
+    let shieldTimer = 0;  // 无敌圣光护盾：8秒免伤+撞飞怪
+    let frenzyTimer = 0;  // 狂暴加特林药水：7秒射速翻倍
 
     let bullets = [];
     let enemies = [];
     let gems = [];
-    let pickups = []; // { x, y, kind: 'magnet'|'nuke'|'meat' }
+    let pickups = []; // { x, y, kind: 'magnet'|'nuke'|'meat'|'freeze'|'shield'|'frenzy' }
     let shockwaves = [];
     let lightnings = [];
     let meteors = [];
@@ -126,7 +131,7 @@ window.ModeSurvivor = (function () {
     let meteorCd = 2.4;
     let novaCd = 2.2;
     let spawnCd = 0.4;
-    let pickupCd = 10;
+    let pickupCd = 6.5;
 
     const keys = {};
     const joy = { active: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0 };
@@ -178,12 +183,11 @@ window.ModeSurvivor = (function () {
 
     function spawnPickup() {
       const ang = Math.random() * Math.PI * 2;
-      const d = 170 + Math.random() * 220;
+      const d = 150 + Math.random() * 210;
       const x = Math.max(80, Math.min(WORLD - 80, player.x + Math.cos(ang) * d));
       const y = Math.max(80, Math.min(WORLD - 80, player.y + Math.sin(ang) * d));
-      const r = Math.random();
-      const kind = r < 0.42 ? 'magnet' : (r < 0.72 ? 'nuke' : 'meat');
-      pickups.push({ x, y, kind });
+      const pool = ['magnet', 'nuke', 'meat', 'freeze', 'shield', 'frenzy'];
+      pickups.push({ x, y, kind: pool[Math.floor(Math.random() * pool.length)] });
     }
 
     function damageEnemy(e, dmg, kx = 0, ky = 0) {
@@ -432,6 +436,9 @@ window.ModeSurvivor = (function () {
       if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
       if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
       if (screenFlash > 0) screenFlash = Math.max(0, screenFlash - dt * 2.4);
+      if (freezeTimer > 0) freezeTimer = Math.max(0, freezeTimer - dt);
+      if (shieldTimer > 0) shieldTimer = Math.max(0, shieldTimer - dt);
+      if (frenzyTimer > 0) frenzyTimer = Math.max(0, frenzyTimer - dt);
 
       let mx = 0, my = 0;
       if (keys['ArrowLeft'] || keys['a'] || keys['A']) mx -= 1;
@@ -457,15 +464,15 @@ window.ModeSurvivor = (function () {
         spawnEnemy(true);
       }
 
-      // 定时在战场刷新 磁铁 / 核弹 / 烤鸡！
+      // 定时在战场刷新 6 大特殊道具！
       pickupCd -= dt;
-      if (pickupCd <= 0 && pickups.length < 4) {
+      if (pickupCd <= 0 && pickups.length < 6) {
         spawnPickup();
-        pickupCd = 12;
+        pickupCd = 7.5;
       }
 
-      // 武器1：散射等离子星弹
-      starCd -= dt;
+      // 武器1：散射等离子星弹（狂暴药水射速翻倍！）
+      starCd -= dt * (frenzyTimer > 0 ? 2.1 : 1.0);
       if (starCd <= 0 && enemies.length > 0) {
         const count = Math.min(7, 1 + Math.floor(skills.star * 0.8));
         const sorted = enemies.slice().sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y));
@@ -573,27 +580,34 @@ window.ModeSurvivor = (function () {
       });
       bullets = bullets.filter(b => b.life > 0);
 
-      // 更新怪物追击
+      // 更新怪物追击（冰冻时钟冻住全场；无敌圣光护盾直接撞飞小怪！）
       enemies.forEach(e => {
         if (e.hitFlash > 0) e.hitFlash -= dt;
         const dx = player.x - e.x, dy = player.y - e.y;
         const d = Math.hypot(dx, dy) || 1;
-        e.x += (dx / d) * e.speed * dt;
-        e.y += (dy / d) * e.speed * dt;
-        if (d < e.r + 20 && player.invuln <= 0) {
-          player.hp = Math.max(0, player.hp - (e.isBoss ? 18 : 8));
-          player.invuln = 0.55;
-          addShake(11, 0.22);
-          window.SoundFX.hurt();
-          spawnParticles(player.x, player.y, '#FB7185', 14);
-          if (player.hp <= 0) finishStage(false);
+        if (freezeTimer <= 0) {
+          e.x += (dx / d) * e.speed * dt;
+          e.y += (dy / d) * e.speed * dt;
+        }
+        if (d < e.r + 22) {
+          if (shieldTimer > 0) {
+            damageEnemy(e, e.isBoss ? 12 : 60, -(dx / d) * 38, -(dy / d) * 38);
+            window.SoundFX.smash();
+          } else if (player.invuln <= 0) {
+            player.hp = Math.max(0, player.hp - (e.isBoss ? 18 : 8));
+            player.invuln = 0.55;
+            addShake(11, 0.22);
+            window.SoundFX.hurt();
+            spawnParticles(player.x, player.y, '#FB7185', 14);
+            if (player.hp <= 0) finishStage(false);
+          }
         }
       });
       enemies = enemies.filter(e => e.hp > 0);
 
-      // 捡地面爽游神级道具
+      // 捡地面 6 大爽游神级道具
       pickups.forEach(pk => {
-        if (Math.hypot(pk.x - player.x, pk.y - player.y) < 34) {
+        if (Math.hypot(pk.x - player.x, pk.y - player.y) < 36) {
           pk.used = true;
           if (pk.kind === 'magnet') {
             window.SoundFX.turbo();
@@ -611,6 +625,19 @@ window.ModeSurvivor = (function () {
             player.hp = Math.min(player.maxHp, player.hp + 40);
             window.SoundFX.correct();
             addPopup(player.x, player.y - 50, '🍗 香喷喷烤鸡 +40% 血量！', '#4ADE80');
+          } else if (pk.kind === 'freeze') {
+            freezeTimer = 6.0;
+            window.SoundFX.freeze();
+            shockwaves.push({ x: player.x, y: player.y, r: 20, maxR: 520, color: '#67E8F9', alpha: 0.95 });
+            addPopup(player.x, player.y - 50, '❄️ 极地冰冻！全场怪兽冻住 6 秒！', '#67E8F9');
+          } else if (pk.kind === 'shield') {
+            shieldTimer = 8.0;
+            window.SoundFX.turbo();
+            addPopup(player.x, player.y - 50, '🛡️ 无敌圣光护盾！撞飞一切怪兽！', '#FDE047');
+          } else if (pk.kind === 'frenzy') {
+            frenzyTimer = 7.0;
+            window.SoundFX.turbo();
+            addPopup(player.x, player.y - 50, '⚡ 狂暴加特林！攻速翻倍扫射！', '#C084FC');
           }
         }
       });
@@ -658,6 +685,15 @@ window.ModeSurvivor = (function () {
       if (cEl) cEl.textContent = earnedCoins;
       const hpEl = container.querySelector('#survHp');
       if (hpEl) hpEl.textContent = Math.ceil(player.hp);
+      const buffEl = container.querySelector('#survBuffChip');
+      if (buffEl) {
+        const bs = [];
+        if (freezeTimer > 0) bs.push(`❄️ 冰冻 ${Math.ceil(freezeTimer)}s`);
+        if (shieldTimer > 0) bs.push(`🛡️ 无敌 ${Math.ceil(shieldTimer)}s`);
+        if (frenzyTimer > 0) bs.push(`⚡ 加特林 ${Math.ceil(frenzyTimer)}s`);
+        buffEl.style.display = bs.length ? 'inline-flex' : 'none';
+        buffEl.textContent = bs.join(' · ');
+      }
 
       const pf = container.querySelector('#survProgFill');
       const pt = container.querySelector('#survProgTxt');
@@ -721,16 +757,25 @@ window.ModeSurvivor = (function () {
         ctx.beginPath(); ctx.arc(fx, fy, 9, 0, Math.PI * 2); ctx.fill();
       });
 
-      // 地面神级道具（带呼吸光环）
+      // 地面 6 大神级道具（带呼吸炫光）
+      const pkMeta = {
+        magnet: { ico: '🧲', glow: '#38BDF8' },
+        nuke: { ico: '💣', glow: '#F43F5E' },
+        meat: { ico: '🍗', glow: '#4ADE80' },
+        freeze: { ico: '❄️', glow: '#67E8F9' },
+        shield: { ico: '🛡️', glow: '#FACC15' },
+        frenzy: { ico: '⚡', glow: '#C084FC' }
+      };
       pickups.forEach(pk => {
-        const glow = pk.kind === 'magnet' ? '#38BDF8' : (pk.kind === 'nuke' ? '#F43F5E' : '#4ADE80');
+        const pm = pkMeta[pk.kind] || pkMeta.magnet;
         ctx.save();
-        ctx.shadowColor = glow; ctx.shadowBlur = 16;
-        ctx.fillStyle = 'rgba(255,255,255,0.92)';
-        ctx.beginPath(); ctx.arc(pk.x, pk.y, 20 + Math.sin(elapsed * 7) * 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowColor = pm.glow; ctx.shadowBlur = 18;
+        ctx.fillStyle = 'rgba(255,255,255,0.94)';
+        ctx.strokeStyle = pm.glow; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(pk.x, pk.y, 21 + Math.sin(elapsed * 7) * 2.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.font = '24px sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(pk.kind === 'magnet' ? '🧲' : (pk.kind === 'nuke' ? '💣' : '🍗'), pk.x, pk.y + 1);
+        ctx.fillText(pm.ico, pk.x, pk.y + 1);
         ctx.restore();
       });
 
@@ -750,10 +795,16 @@ window.ModeSurvivor = (function () {
         ctx.restore();
       });
 
-      // 精细动画怪兽军团！
+      // 精细动画怪兽军团！（冰冻时覆盖冰晶壳）
       enemies.forEach(e => {
         if (e.x < camX - 70 || e.x > camX + W + 70 || e.y < camY - 70 || e.y > camY + H + 70) return;
-        window.GameSprites.drawMonster(ctx, e, elapsed);
+        window.GameSprites.drawMonster(ctx, e, freezeTimer > 0 ? 0 : elapsed);
+        if (freezeTimer > 0) {
+          ctx.fillStyle = 'rgba(103, 232, 249, 0.42)';
+          ctx.strokeStyle = '#E0F2FE';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
         if (!e.isBoss && e.hp < e.maxHp) {
           ctx.fillStyle = 'rgba(0,0,0,0.55)';
           ctx.fillRect(e.x - 16, e.y - e.r - 12, 32, 4);
@@ -822,14 +873,15 @@ window.ModeSurvivor = (function () {
         ctx.restore();
       });
 
-      // 高精细蛋仔英雄主角
+      // 高精细蛋仔英雄主角（带无敌护盾光罩 & 狂暴光环）
       window.GameSprites.drawHeroEggy(ctx, player.x, player.y, 0.96, {
         bodyColor: bodyItem.color,
         bellyColor: bodyItem.belly,
         hatId: state.avatar.hat,
         backId: state.avatar.back,
-        phase: elapsed * 7,
+        phase: elapsed * (frenzyTimer > 0 ? 12 : 7),
         facing: player.facing,
+        turbo: shieldTimer > 0 || frenzyTimer > 0,
         invuln: player.invuln > 0,
         isLeader: true
       });

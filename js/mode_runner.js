@@ -26,6 +26,7 @@ window.ModeRunner = (function () {
   function start(container, subject, onExit, stageNum = 1) {
     stop();
     window.SoundFX.unlock();
+    window.SoundFX.playBgm('runner');
     window.GameStore.startActivity('runner_3d');
 
     const stageCfg = STAGES[Math.max(0, Math.min(STAGES.length - 1, stageNum - 1))];
@@ -60,10 +61,11 @@ window.ModeRunner = (function () {
           <span id="runProgTxt" class="stage-progress-txt">0 / ${stageCfg.goal}m 🏁</span>
         </div>
 
-        <!-- 天空悬停题板（不遮挡跑道、带大号重播英语发音键） -->
+        <!-- 天空悬停题板（不遮挡跑道、带小闹钟图形槽与大号重播英语发音键） -->
         <div id="runnerQBanner" class="runner-q-banner hidden">
           <div class="rq-sub" id="rqSub">⚡ 直接点下方 A / B / C 或左右滑屏撞进正确大门！</div>
           <div class="rq-main" id="rqMain"></div>
+          <div id="rqVisualWrap" class="rq-visual"></div>
           <div id="rqAudioWrap" style="margin-top:4px"></div>
         </div>
 
@@ -90,6 +92,7 @@ window.ModeRunner = (function () {
     const qBanner = container.querySelector('#runnerQBanner');
     const rqSub = container.querySelector('#rqSub');
     const rqMain = container.querySelector('#rqMain');
+    const rqVisualWrap = container.querySelector('#rqVisualWrap');
     const rqAudioWrap = container.querySelector('#rqAudioWrap');
     const choiceDock = container.querySelector('#runnerChoiceDock');
     const overlayEl = container.querySelector('#runnerOverlay');
@@ -119,8 +122,11 @@ window.ModeRunner = (function () {
     let jumpY = 0;
     let jumpVy = 0;
     let squad = 2;
-    let hoverboard = 6.0; // 开局赠送 6 秒炫光悬浮滑板，超帅！
+    let hoverboard = 6.0; // 开局赠送 6 秒炫光悬浮滑板
     let magnetTimer = 0;
+    let jetpackTimer = 0; // 火箭冲天喷射包（腾空无敌 + 空中金币雨）
+    let bootsTimer = 0;   // 超级弹簧鞋（直接跳过高铁顶！）
+    let doubleTimer = 0;  // 双倍积分金币星
     let turboTimer = 0;
     let hurtFlash = 0;
     let shakeTime = 0;
@@ -198,8 +204,8 @@ window.ModeRunner = (function () {
 
     function doJump() {
       if (!running || ended) return;
-      if (jumpY <= 2) {
-        jumpVy = 660;
+      if (jumpY <= 2 && jetpackTimer <= 0) {
+        jumpVy = bootsTimer > 0 ? 940 : 660;
         window.SoundFX.jump();
       }
     }
@@ -230,6 +236,10 @@ window.ModeRunner = (function () {
       qBanner.classList.remove('hidden');
       rqSub.textContent = `⚡ ${q.tag || '冲门挑战'} · 直接点下面 A/B/C 立刻切道撞破大门！`;
       rqMain.textContent = q.q;
+      if (rqVisualWrap) {
+        rqVisualWrap.innerHTML = q.visualHtml || '';
+        rqVisualWrap.style.display = q.visualHtml ? 'flex' : 'none';
+      }
       if (q.speakText) {
         rqAudioWrap.innerHTML = `<button class="btn btn-sm btn-blue" id="btnRunSpeak">🔊 听英语 (${q.speakText})</button>`;
         const sb = rqAudioWrap.querySelector('#btnRunSpeak');
@@ -294,11 +304,12 @@ window.ModeRunner = (function () {
         for (let k = 0; k < 5; k++) {
           entities.push({ lane: l, z: 1.0 + k * 0.065, type: 'coin', hit: false });
         }
-      } else if (r < 0.50) {
-        // 炫酷道具：悬浮滑板 或 吸金磁铁
+      } else if (r < 0.60) {
+        // 5大炫酷关卡特殊道具：悬浮滑板 / 吸金磁铁 / 火箭喷射包 / 超级弹簧鞋 / 双倍金币星！
         const l = Math.floor(Math.random() * 3);
-        entities.push({ lane: l, z: 1.02, type: Math.random() < 0.5 ? 'board' : 'magnet', hit: false });
-      } else if (r < 0.74) {
+        const itemTypes = ['board', 'magnet', 'jetpack', 'boots', 'star2x'];
+        entities.push({ lane: l, z: 1.02, type: itemTypes[Math.floor(Math.random() * itemTypes.length)], hit: false });
+      } else if (r < 0.78) {
         // 地铁跑酷立体双柱可跳跃栏杆
         const l = Math.floor(Math.random() * 3);
         entities.push({ lane: l, z: 1.02, type: 'barrier', hit: false });
@@ -369,7 +380,7 @@ window.ModeRunner = (function () {
       if (!running || ended) return;
       elapsed += dt;
 
-      const curSpeed = speed * (turboTimer > 0 ? 1.52 : 1.0);
+      const curSpeed = speed * (jetpackTimer > 0 ? 1.65 : (turboTimer > 0 ? 1.52 : 1.0));
       distance += curSpeed * dt * 44;
       trackScroll = (trackScroll + curSpeed * dt * 11) % 1;
 
@@ -381,11 +392,22 @@ window.ModeRunner = (function () {
       if (turboTimer > 0) turboTimer = Math.max(0, turboTimer - dt);
       if (hoverboard > 0) hoverboard = Math.max(0, hoverboard - dt);
       if (magnetTimer > 0) magnetTimer = Math.max(0, magnetTimer - dt);
+      if (jetpackTimer > 0) {
+        jetpackTimer = Math.max(0, jetpackTimer - dt);
+        jumpY += (185 - jumpY) * Math.min(1, dt * 10);
+        jumpVy = 0;
+        // 喷气飞行时空中下起金币雨！
+        if (Math.random() < dt * 7) {
+          entities.push({ lane: Math.floor(Math.random() * 3), z: 0.75, type: 'coin', hit: false });
+        }
+      }
+      if (bootsTimer > 0) bootsTimer = Math.max(0, bootsTimer - dt);
+      if (doubleTimer > 0) doubleTimer = Math.max(0, doubleTimer - dt);
       if (hurtFlash > 0) hurtFlash = Math.max(0, hurtFlash - dt * 2.5);
       if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
 
       laneVisual += (lane - laneVisual) * Math.min(1, dt * 18);
-      if (jumpY > 0 || jumpVy !== 0) {
+      if (jetpackTimer <= 0 && (jumpY > 0 || jumpVy !== 0)) {
         jumpY += jumpVy * dt;
         jumpVy -= 1950 * dt;
         if (jumpY <= 0) { jumpY = 0; jumpVy = 0; }
@@ -415,26 +437,43 @@ window.ModeRunner = (function () {
       entities.forEach(o => {
         o.z -= curSpeed * dt;
         if (o.hit) return;
-        if (o.type === 'coin' && o.z < 0.24 && o.z > -0.04 && (magnetTimer > 0 || turboTimer > 0 || Math.abs(o.lane - laneVisual) < 0.52)) {
+        if (o.type === 'coin' && o.z < 0.25 && o.z > -0.04 && (magnetTimer > 0 || turboTimer > 0 || jetpackTimer > 0 || Math.abs(o.lane - laneVisual) < 0.54)) {
           o.hit = true;
-          runCoins += 2;
+          runCoins += doubleTimer > 0 ? 4 : 2;
           window.SoundFX.gem(runCoins % 12);
           spawnParticles(playerPos.x, playerPos.y - 22, '#FACC15', 5);
           return;
         }
         if (o.z <= 0.09 && o.z >= -0.03 && Math.abs(o.lane - laneVisual) < 0.50) {
           if (o.type === 'board') {
-            o.hit = true;
-            hoverboard = 10;
-            window.SoundFX.turbo();
-            addPopup(playerPos.x, playerPos.y - 68, '🛹 炫光悬浮滑板！防撞护盾！', '#38BDF8');
-            return;
+            o.hit = true; hoverboard = 10; window.SoundFX.turbo();
+            addPopup(playerPos.x, playerPos.y - 68, '🛹 炫光悬浮滑板！防撞护盾！', '#38BDF8'); return;
           }
           if (o.type === 'magnet') {
+            o.hit = true; magnetTimer = 9; window.SoundFX.gacha();
+            addPopup(playerPos.x, playerPos.y - 68, '🧲 超级吸金磁铁！', '#F472B6'); return;
+          }
+          if (o.type === 'jetpack') {
+            o.hit = true; jetpackTimer = 5.5; window.SoundFX.turbo();
+            addShake(8, 0.2);
+            addPopup(playerPos.x, playerPos.y - 72, '🚀 火箭喷射冲天！空中金币雨！', '#FB923C'); return;
+          }
+          if (o.type === 'boots') {
+            o.hit = true; bootsTimer = 10; window.SoundFX.hop();
+            addPopup(playerPos.x, playerPos.y - 68, '👟 超级弹簧鞋！能直接跳过高铁！', '#4ADE80'); return;
+          }
+          if (o.type === 'star2x') {
+            o.hit = true; doubleTimer = 10; window.SoundFX.gacha();
+            addPopup(playerPos.x, playerPos.y - 68, '⭐ 双倍金币星！所有收益 ×2！', '#FDE047'); return;
+          }
+          if (jetpackTimer > 0) {
+            return; // 火箭高空飞行免疫一切地面障碍！
+          }
+          if (o.type === 'train' && jumpY > 115) {
             o.hit = true;
-            magnetTimer = 9;
-            window.SoundFX.gacha();
-            addPopup(playerPos.x, playerPos.y - 68, '🧲 超级吸金磁铁！', '#F472B6');
+            runCoins += doubleTimer > 0 ? 12 : 6;
+            window.SoundFX.hop();
+            addPopup(playerPos.x, playerPos.y - 68, '👟 飞跃高铁车顶 +6🪙！', '#4ADE80');
             return;
           }
           if (o.type === 'barrier' && jumpY > 52) {
@@ -534,9 +573,12 @@ window.ModeRunner = (function () {
       const buffChip = container.querySelector('#runBuffChip');
       if (buffChip) {
         const buffs = [];
+        if (jetpackTimer > 0) buffs.push(`🚀 火箭 ${Math.ceil(jetpackTimer)}s`);
         if (turboTimer > 0) buffs.push(`🌈 无敌 ${Math.ceil(turboTimer)}s`);
         if (hoverboard > 0) buffs.push(`🛹 滑板 ${Math.ceil(hoverboard)}s`);
+        if (bootsTimer > 0) buffs.push(`👟 弹簧鞋 ${Math.ceil(bootsTimer)}s`);
         if (magnetTimer > 0) buffs.push(`🧲 磁铁 ${Math.ceil(magnetTimer)}s`);
+        if (doubleTimer > 0) buffs.push(`⭐×2 ${Math.ceil(doubleTimer)}s`);
         buffChip.style.display = buffs.length ? 'inline-flex' : 'none';
         buffChip.textContent = buffs.join(' · ');
       }
@@ -697,19 +739,29 @@ window.ModeRunner = (function () {
             ctx.ellipse(p.x, p.y - 20 * p.scale, r * spinW, r, 0, 0, Math.PI * 2);
             ctx.fill(); ctx.stroke();
             ctx.restore();
-          } else if (o.type === 'board' || o.type === 'magnet') {
+          } else if (['board', 'magnet', 'jetpack', 'boots', 'star2x'].includes(o.type)) {
             const bob = Math.sin(elapsed * 8) * 6 * p.scale;
+            const metaMap = {
+              board: { ico: '🛹', glow: '#38BDF8' },
+              magnet: { ico: '🧲', glow: '#F472B6' },
+              jetpack: { ico: '🚀', glow: '#FB923C' },
+              boots: { ico: '👟', glow: '#4ADE80' },
+              star2x: { ico: '⭐', glow: '#FACC15' }
+            };
+            const pm = metaMap[o.type];
             ctx.save();
-            ctx.shadowColor = o.type === 'board' ? '#38BDF8' : '#F472B6';
-            ctx.shadowBlur = 14 * p.scale;
-            ctx.fillStyle = 'rgba(255,255,255,0.92)';
+            ctx.shadowColor = pm.glow;
+            ctx.shadowBlur = 16 * p.scale;
+            ctx.fillStyle = 'rgba(255,255,255,0.95)';
+            ctx.strokeStyle = pm.glow;
+            ctx.lineWidth = 3 * p.scale;
             ctx.beginPath();
-            ctx.arc(p.x, p.y - 28 * p.scale + bob, 19 * p.scale, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.font = `${Math.round(24 * p.scale)}px sans-serif`;
+            ctx.arc(p.x, p.y - 28 * p.scale + bob, 21 * p.scale, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            ctx.font = `${Math.round(25 * p.scale)}px sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(o.type === 'board' ? '🛹' : '🧲', p.x, p.y - 27 * p.scale + bob);
+            ctx.fillText(pm.ico, p.x, p.y - 27 * p.scale + bob);
             ctx.restore();
           } else if (o.type === 'barrier') {
             window.GameSprites.drawJumpBarrier(ctx, p.x, p.y, p.laneSpacing * 0.84, 38 * p.scale, p.scale);
@@ -788,9 +840,9 @@ window.ModeRunner = (function () {
         bodyColor: bodyItem.color,
         bellyColor: bodyItem.belly,
         hatId: state.avatar.hat,
-        backId: state.avatar.back,
+        backId: jetpackTimer > 0 ? 'back_jetpack' : state.avatar.back,
         phase: elapsed * 9,
-        turbo: turboTimer > 0,
+        turbo: turboTimer > 0 || jetpackTimer > 0,
         hoverboard: hoverboard > 0,
         isLeader: true
       });

@@ -158,25 +158,25 @@ window.CurriculumDB = (function () {
     { tag: '数学搭配', q: '有 2 件上衣和 2 条裙子，一共有几种不同的穿法？', options: ['4 种', '2 种', '3 种', '6 种'], ans: 0, tip: '每件上衣可以配 2 条裙子，2 × 2 = 4 种！' }
   ];
 
-  // 动态生成 SVG 钟面（第七单元：认识时间）
+  // 动态生成高对比清晰 SVG 钟面（第七单元：认识时间）
   function buildClockSVG(hour, minute) {
     const minAngle = minute * 6;
     const hourAngle = (hour % 12) * 30 + minute * 0.5;
     let ticks = '';
     for (let i = 1; i <= 12; i++) {
       const a = (i * 30 - 90) * Math.PI / 180;
-      const x = 60 + Math.cos(a) * 42;
-      const y = 60 + Math.sin(a) * 42 + 4;
-      ticks += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#4A3728">${i}</text>`;
+      const x = 60 + Math.cos(a) * 41;
+      const y = 60 + Math.sin(a) * 41 + 4;
+      ticks += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="900" fill="#2B1E38">${i}</text>`;
     }
     return `
-      <svg class="inline-clock-svg" viewBox="0 0 120 120" width="108" height="108" aria-label="钟面">
-        <circle cx="60" cy="60" r="55" fill="#FFFDF7" stroke="#FF8A5B" stroke-width="5"/>
-        <circle cx="60" cy="60" r="50" fill="none" stroke="#FFE0B2" stroke-width="2" stroke-dasharray="2 4"/>
+      <svg class="inline-clock-svg" viewBox="0 0 120 120" width="96" height="96" aria-label="小闹钟" style="display:block;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.16))">
+        <circle cx="60" cy="60" r="56" fill="#FFFFFF" stroke="#FF7B54" stroke-width="6"/>
+        <circle cx="60" cy="60" r="50" fill="#FFFDF5" stroke="#FFD6A5" stroke-width="2"/>
         ${ticks}
-        <line x1="60" y1="60" x2="60" y2="32" stroke="#3D2C2E" stroke-width="5" stroke-linecap="round" transform="rotate(${hourAngle} 60 60)"/>
-        <line x1="60" y1="60" x2="60" y2="22" stroke="#FF6B81" stroke-width="3.2" stroke-linecap="round" transform="rotate(${minAngle} 60 60)"/>
-        <circle cx="60" cy="60" r="4.5" fill="#FF8A5B"/>
+        <line x1="60" y1="60" x2="60" y2="33" stroke="#1E1B4B" stroke-width="6" stroke-linecap="round" transform="rotate(${hourAngle} 60 60)"/>
+        <line x1="60" y1="60" x2="60" y2="20" stroke="#EF4444" stroke-width="3.6" stroke-linecap="round" transform="rotate(${minAngle} 60 60)"/>
+        <circle cx="60" cy="60" r="5" fill="#FF7B54"/>
       </svg>`;
   }
 

@@ -63,6 +63,7 @@ window.AppUI = (function () {
     if (window.ModeSurvivor) window.ModeSurvivor.stop();
     if (window.ModeVoxel3D) window.ModeVoxel3D.stop();
     $('appShell').classList.remove('immersive-mode');
+    window.SoundFX.playBgm('lobby');
   }
 
   function syncHud() {
@@ -78,7 +79,9 @@ window.AppUI = (function () {
     $('syncLabel').textContent = sync.text;
 
     $('btnSound').textContent = state.settings.muted ? '🔇' : '🔊';
+    if ($('btnBgm')) $('btnBgm').textContent = state.settings.bgmMuted ? '🔕' : '🎵';
     window.SoundFX.setMuted(state.settings.muted);
+    window.SoundFX.setBgmMuted(Boolean(state.settings.bgmMuted));
     window.SoundFX.setSpeechRate(state.settings.speechRate || 0.85);
 
     $('miniAvatarSlot').innerHTML = window.EggyAvatar.renderSVG(state.avatar, { mood: 'happy' });
@@ -200,7 +203,7 @@ window.AppUI = (function () {
     root.innerHTML = `
       <div class="hub-banner">
         <div>
-          <h2>🔥 欢迎来到蛋仔方块大冒险！(v5)</h2>
+          <h2>🔥 欢迎来到蛋仔方块大冒险！(v6)</h2>
           <p>三大 60 帧高能动作模式任意切换！赚金币抽五大主题盲盒，穿戴皮肤直接进跑酷和割草战场，电脑、普通手机和折叠屏进度实时同步！</p>
         </div>
         <div class="hero-avatar" id="heroEggyTap" style="cursor:pointer" title="点我打招呼">
@@ -769,7 +772,15 @@ window.AppUI = (function () {
     if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
+    if ($('btnBgm')) {
+      $('btnBgm').addEventListener('click', () => {
+        window.SoundFX.unlock();
+        window.GameStore.commit(s => { s.settings.bgmMuted = !s.settings.bgmMuted; });
+        toast(window.GameStore.getState().settings.bgmMuted ? '🔕 已关闭背景音乐（保留英语朗读与音效）' : '🎵 已开启热血动感背景音乐！');
+      });
+    }
     $('btnSound').addEventListener('click', () => {
+      window.SoundFX.unlock();
       window.GameStore.commit(s => { s.settings.muted = !s.settings.muted; });
       if (!window.GameStore.getState().settings.muted) window.SoundFX.click();
     });
@@ -781,6 +792,7 @@ window.AppUI = (function () {
     syncHud();
     renderStage();
     setupEyeCareTimer();
+    window.SoundFX.playBgm('lobby');
     window.GameStore.pullRemote().then(ok => { if (ok) renderStage(); });
   }
 

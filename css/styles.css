@@ -403,6 +403,16 @@ button, input, select, textarea { font-family: inherit; }
   color: #C2410C;
   margin-bottom: 2px;
 }
+.runner-q-banner .rq-visual {
+  display: none;
+  justify-content: center;
+  align-items: center;
+  margin: 6px 0 2px;
+}
+.runner-q-banner .rq-visual svg {
+  width: 82px;
+  height: 82px;
+}
 
 /* 零重叠 A/B/C 三列直选冲门大卡片 + 确认冲刺按钮 */
 .runner-choice-dock {
