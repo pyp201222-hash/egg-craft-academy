@@ -110,6 +110,10 @@ window.GameStore = (function () {
     merged.analytics.themeScore = Object.assign({}, def.analytics.themeScore, (loaded.analytics && loaded.analytics.themeScore) || {});
     merged.analytics.subjects = Object.assign({}, def.analytics.subjects, (loaded.analytics && loaded.analytics.subjects) || {});
     if (!Array.isArray(merged.analytics.wrongPool)) merged.analytics.wrongPool = [];
+    // 自动清洗早期版本残留的“缺少小闹钟图”坏错题
+    merged.analytics.wrongPool = merged.analytics.wrongPool.filter(w =>
+      !(w && typeof w.q === 'string' && w.q.includes('闹钟') && !w.visualHtml)
+    );
     return merged;
   }
 

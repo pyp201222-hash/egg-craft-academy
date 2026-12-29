@@ -97,7 +97,7 @@ window.ModeRunner = (function () {
     const choiceDock = container.querySelector('#runnerChoiceDock');
     const overlayEl = container.querySelector('#runnerOverlay');
 
-    let W = 800, H = 560, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let W = 800, H = 560, dpr = Math.min(window.devicePixelRatio || 1, 1.35);
     function resize() {
       const rect = stageEl.getBoundingClientRect();
       W = Math.max(300, Math.floor(rect.width));
@@ -212,7 +212,6 @@ window.ModeRunner = (function () {
 
     function updateChoiceDockHighlight() {
       if (!activeGate) return;
-      choiceDock.onpointerdown = e => e.stopPropagation();
       choiceDock.querySelectorAll('.rc-btn').forEach(btn => {
         const l = Number(btn.dataset.lane);
         btn.classList.toggle('locked-lane', l === lane);
@@ -669,17 +668,18 @@ window.ModeRunner = (function () {
         });
       }
 
-      // 赛道两侧发光能量护栏
+      // 赛道两侧发光能量护栏（零 shadowBlur，用双层宽细线实现霓虹光效）
+      const railCol = turboTimer > 0 ? '#FDE047' : stageCfg.rail;
       ctx.save();
-      ctx.shadowColor = turboTimer > 0 ? '#FDE047' : stageCfg.rail;
-      ctx.shadowBlur = 12;
-      ctx.strokeStyle = turboTimer > 0 ? '#FDE047' : stageCfg.rail;
-      ctx.lineWidth = 5;
+      ctx.globalAlpha = 0.28;
+      ctx.strokeStyle = railCol;
+      ctx.lineWidth = 11;
       ctx.beginPath();
-      ctx.moveTo(topC.x - topC.roadHalfW * 1.02, topC.y);
-      ctx.lineTo(botC.x - botC.roadHalfW * 1.02, H);
-      ctx.moveTo(topC.x + topC.roadHalfW * 1.02, topC.y);
-      ctx.lineTo(botC.x + botC.roadHalfW * 1.02, H);
+      ctx.moveTo(topC.x - topC.roadHalfW * 1.02, topC.y); ctx.lineTo(botC.x - botC.roadHalfW * 1.02, H);
+      ctx.moveTo(topC.x + topC.roadHalfW * 1.02, topC.y); ctx.lineTo(botC.x + botC.roadHalfW * 1.02, H);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 4.5;
       ctx.stroke();
       ctx.restore();
 
@@ -729,16 +729,12 @@ window.ModeRunner = (function () {
           if (o.type === 'coin') {
             const r = 13 * p.scale;
             const spinW = Math.max(0.28, Math.abs(Math.cos(elapsed * 7 + o.z * 12)));
-            ctx.save();
-            ctx.shadowColor = '#FACC15';
-            ctx.shadowBlur = 8 * p.scale;
             ctx.fillStyle = '#FDE047';
             ctx.strokeStyle = '#B45309';
             ctx.lineWidth = Math.max(1.5, 2.5 * p.scale);
             ctx.beginPath();
             ctx.ellipse(p.x, p.y - 20 * p.scale, r * spinW, r, 0, 0, Math.PI * 2);
             ctx.fill(); ctx.stroke();
-            ctx.restore();
           } else if (['board', 'magnet', 'jetpack', 'boots', 'star2x'].includes(o.type)) {
             const bob = Math.sin(elapsed * 8) * 6 * p.scale;
             const metaMap = {
@@ -750,8 +746,10 @@ window.ModeRunner = (function () {
             };
             const pm = metaMap[o.type];
             ctx.save();
-            ctx.shadowColor = pm.glow;
-            ctx.shadowBlur = 16 * p.scale;
+            ctx.fillStyle = pm.glow;
+            ctx.globalAlpha = 0.25;
+            ctx.beginPath(); ctx.arc(p.x, p.y - 28 * p.scale + bob, 27 * p.scale, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
             ctx.fillStyle = 'rgba(255,255,255,0.95)';
             ctx.strokeStyle = pm.glow;
             ctx.lineWidth = 3 * p.scale;
@@ -814,8 +812,9 @@ window.ModeRunner = (function () {
               const fontPx = Math.max(11, Math.min(22, Math.floor((gw - 12) / Math.max(2.2, lbl.length * 0.78))));
               ctx.fillStyle = '#FFFFFF';
               ctx.font = `900 ${fontPx}px "Microsoft YaHei", sans-serif`;
-              ctx.shadowColor = 'rgba(0,0,0,0.5)';
-              ctx.shadowBlur = 4;
+              ctx.strokeStyle = 'rgba(15,12,30,0.65)';
+              ctx.lineWidth = 3;
+              ctx.strokeText(lbl, p.x, p.y - gh * 0.36, gw - 10);
               ctx.fillText(lbl, p.x, p.y - gh * 0.36, gw - 10);
             }
             ctx.restore();

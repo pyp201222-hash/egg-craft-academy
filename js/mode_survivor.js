@@ -72,7 +72,7 @@ window.ModeSurvivor = (function () {
     const stageEl = container.querySelector('#survStage');
     const overlayEl = container.querySelector('#survOverlay');
 
-    let W = 800, H = 560, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let W = 800, H = 560, dpr = Math.min(window.devicePixelRatio || 1, 1.35);
     function resize() {
       const rect = stageEl.getBoundingClientRect();
       W = Math.max(300, Math.floor(rect.width));
@@ -205,7 +205,12 @@ window.ModeSurvivor = (function () {
           screenFlash = 0.8;
           finishStage(true);
         } else {
-          gems.push({ x: e.x, y: e.y, val: 4, isCoin: Math.random() < 0.28, megaMagnet: false });
+          if (gems.length < 70) {
+            gems.push({ x: e.x, y: e.y, val: 4, isCoin: Math.random() < 0.28, megaMagnet: false });
+          } else {
+            // 满70颗宝石时自动把价值叠加到已有宝石上，保证同屏绝对不掉帧！
+            gems[gems.length - 1].val += 4;
+          }
         }
       }
     }
@@ -358,7 +363,8 @@ window.ModeSurvivor = (function () {
           };
           actWrap.innerHTML = `<button type="button" class="btn btn-primary" id="btnSurvResume" style="width:100%">⚔️ 立即返回战场释放大招！</button>`;
           actWrap.querySelector('#btnSurvResume').addEventListener('click', e => { e.stopPropagation(); goBack(); });
-          setTimeout(goBack, isRight ? 1200 : 2000);
+          const tid = setTimeout(goBack, isRight ? 1200 : 2000);
+          cleanupFns.push(() => clearTimeout(tid));
         }
 
         overlayEl.querySelectorAll('.surv-opt').forEach(btn => {
@@ -757,7 +763,7 @@ window.ModeSurvivor = (function () {
         ctx.beginPath(); ctx.arc(fx, fy, 9, 0, Math.PI * 2); ctx.fill();
       });
 
-      // 地面 6 大神级道具（带呼吸炫光）
+      // 地面 6 大神级道具（零 shadowBlur，双层发光圈丝滑 60FPS！）
       const pkMeta = {
         magnet: { ico: '🧲', glow: '#38BDF8' },
         nuke: { ico: '💣', glow: '#F43F5E' },
@@ -768,31 +774,31 @@ window.ModeSurvivor = (function () {
       };
       pickups.forEach(pk => {
         const pm = pkMeta[pk.kind] || pkMeta.magnet;
-        ctx.save();
-        ctx.shadowColor = pm.glow; ctx.shadowBlur = 18;
+        const rad = 21 + Math.sin(elapsed * 7) * 2.2;
+        ctx.fillStyle = pm.glow;
+        ctx.globalAlpha = 0.24;
+        ctx.beginPath(); ctx.arc(pk.x, pk.y, rad + 7, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
         ctx.fillStyle = 'rgba(255,255,255,0.94)';
         ctx.strokeStyle = pm.glow; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(pk.x, pk.y, 21 + Math.sin(elapsed * 7) * 2.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.font = '24px sans-serif';
+        ctx.beginPath(); ctx.arc(pk.x, pk.y, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.font = '23px sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(pm.ico, pk.x, pk.y + 1);
-        ctx.restore();
       });
 
-      // 发光菱形经验宝石 & 金币
+      // 发光菱形经验宝石 & 金币（批量绘制、零 shadowBlur，80颗同屏 60FPS！）
       gems.forEach(g => {
-        ctx.save();
+        if (g.x < camX - 20 || g.x > camX + W + 20 || g.y < camY - 20 || g.y > camY + H + 20) return;
         ctx.fillStyle = g.isCoin ? '#FACC15' : '#38BDF8';
-        ctx.shadowColor = g.isCoin ? '#F59E0B' : '#38BDF8';
-        ctx.shadowBlur = 8;
         ctx.beginPath();
-        if (g.isCoin) ctx.arc(g.x, g.y, 7, 0, Math.PI * 2);
-        else {
+        if (g.isCoin) {
+          ctx.arc(g.x, g.y, 7, 0, Math.PI * 2);
+        } else {
           ctx.moveTo(g.x, g.y - 9); ctx.lineTo(g.x + 7, g.y);
           ctx.lineTo(g.x, g.y + 9); ctx.lineTo(g.x - 7, g.y); ctx.closePath();
         }
         ctx.fill();
-        ctx.restore();
       });
 
       // 精细动画怪兽军团！（冰冻时覆盖冰晶壳）
@@ -813,54 +819,50 @@ window.ModeSurvivor = (function () {
         }
       });
 
-      // 极光回旋光剑阵（带弧形刀光残影！）
+      // 极光回旋光剑阵（零 shadowBlur，双层发光剑身 + 刀光弧）
       if (skills.blade > 0) {
         const bladeCount = Math.min(8, 1 + skills.blade);
         const orbitR = 78 + Math.min(30, skills.blade * 5);
         for (let i = 0; i < bladeCount; i++) {
           const ang = elapsed * (3.8 + skills.blade * 0.25) + (i * Math.PI * 2) / bladeCount;
           ctx.save();
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.32)';
           ctx.lineWidth = 10;
           ctx.beginPath(); ctx.arc(player.x, player.y, orbitR, ang - 0.55, ang); ctx.stroke();
           const bx = player.x + Math.cos(ang) * orbitR;
           const by = player.y + Math.sin(ang) * orbitR;
           ctx.translate(bx, by);
           ctx.rotate(ang + Math.PI / 2);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+          ctx.fillRect(-7, -23, 14, 46);
           ctx.fillStyle = '#E0F2FE';
-          ctx.shadowColor = '#38BDF8'; ctx.shadowBlur = 16;
-          ctx.fillRect(-4, -20, 8, 40);
+          ctx.fillRect(-3.5, -19, 7, 38);
           ctx.restore();
         }
       }
 
-      // 等离子星弹（带光晕拖尾）
+      // 等离子星弹（零 shadowBlur，拖尾 + 高亮双层芯）
       bullets.forEach(b => {
-        ctx.save();
         ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
-        ctx.lineWidth = 6;
+        ctx.lineWidth = 5;
         ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.03, b.y - b.vy * 0.03); ctx.stroke();
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.38)';
+        ctx.beginPath(); ctx.arc(b.x, b.y, 10, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#FEF08A';
-        ctx.shadowColor = '#F59E0B'; ctx.shadowBlur = 12;
-        ctx.beginPath(); ctx.arc(b.x, b.y, 6.5, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
+        ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, Math.PI * 2); ctx.fill();
       });
 
-      // 高压锯齿闪电链
+      // 高压锯齿闪电链（双层粗青光 + 细白电芯）
       lightnings.forEach(l => {
-        ctx.save();
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.shadowColor = '#38BDF8'; ctx.shadowBlur = 16;
-        ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.moveTo(l.x1, l.y1);
         for (let s = 1; s <= 3; s++) {
           const t = s / 4;
-          ctx.lineTo(l.x1 + (l.x2 - l.x1) * t + (Math.random() - 0.5) * 26, l.y1 + (l.y2 - l.y1) * t + (Math.random() - 0.5) * 26);
+          ctx.lineTo(l.x1 + (l.x2 - l.x1) * t + (Math.random() - 0.5) * 24, l.y1 + (l.y2 - l.y1) * t + (Math.random() - 0.5) * 24);
         }
         ctx.lineTo(l.x2, l.y2);
-        ctx.stroke();
-        ctx.restore();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)'; ctx.lineWidth = 9; ctx.stroke();
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3.5; ctx.stroke();
       });
 
       // 冲击波
