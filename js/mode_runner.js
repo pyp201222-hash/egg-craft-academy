@@ -95,6 +95,7 @@ window.ModeRunner = (function () {
     const rqVisualWrap = container.querySelector('#rqVisualWrap');
     const rqAudioWrap = container.querySelector('#rqAudioWrap');
     const choiceDock = container.querySelector('#runnerChoiceDock');
+    const runnerPad = container.querySelector('#runnerPad');
     const overlayEl = container.querySelector('#runnerOverlay');
 
     let W = 800, H = 560, dpr = Math.min(window.devicePixelRatio || 1, 1.35);
@@ -113,6 +114,7 @@ window.ModeRunner = (function () {
     // 游戏状态
     let running = true;
     let ended = false;
+    let gatePaused = false; // 答题冲门自动暂停，给孩子充足时间看闹钟、听英语和思考！
     let elapsed = 0;
     let distance = 0;
     let runCoins = 0;
@@ -190,6 +192,7 @@ window.ModeRunner = (function () {
     function resolveActiveGate() {
       if (!activeGate || activeGate.resolved) return;
       activeGate.resolved = true;
+      gatePaused = false;
       const gate = activeGate;
       activeGate = null;
 
@@ -198,6 +201,10 @@ window.ModeRunner = (function () {
 
       qBanner.classList.add('hidden');
       choiceDock.classList.add('hidden');
+      if (runnerPad) runnerPad.classList.remove('hidden');
+
+      // 清理紧贴门后的危险障碍，保证恢复奔跑瞬间绝不误撞
+      entities = entities.filter(o => o.type === 'coin' || o.z > 0.52);
 
       const playerPos = project(laneVisual, 0.04, jumpY * 0.16);
       if (isRight) {
@@ -268,10 +275,14 @@ window.ModeRunner = (function () {
       }
       const ansLane = three.indexOf(rightText);
 
-      activeGate = { z: 1.05, question: q, labels: three, ansLane, resolved: false };
+      activeGate = { z: 0.42, question: q, labels: three, ansLane, resolved: false };
+      gatePaused = true;
+      // 清除阻挡在门前的障碍，保持三道门画面清爽
+      entities = entities.filter(o => o.type === 'coin' || o.z > 0.58);
+      if (runnerPad) runnerPad.classList.add('hidden');
 
       qBanner.classList.remove('hidden');
-      rqSub.textContent = `⚡ ${q.tag || '冲门挑战'} · 直接点下面 A/B/C 立刻切道撞破大门！`;
+      rqSub.textContent = `⏸️ ${q.tag || '冲门挑战'} · 已自动暂停，慢慢想！选好点下方冲破大门！`;
       rqMain.textContent = q.q;
       if (rqVisualWrap) {
         rqVisualWrap.innerHTML = q.visualHtml || '';
@@ -412,6 +423,17 @@ window.ModeRunner = (function () {
 
     function update(dt) {
       if (!running || ended) return;
+
+      // 答题子弹时间自动暂停：蛋仔丝滑切道预览，但列车/赛道/道具计时全部定格！
+      if (gatePaused) {
+        laneVisual += (lane - laneVisual) * Math.min(1, dt * 18);
+        particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 640 * dt; p.life -= dt; });
+        particles = particles.filter(p => p.life > 0);
+        popups.forEach(p => { p.y -= 52 * dt; p.life -= dt; });
+        popups = popups.filter(p => p.life > 0);
+        return;
+      }
+
       elapsed += dt;
 
       const curSpeed = speed * (jetpackTimer > 0 ? 1.65 : (turboTimer > 0 ? 1.52 : 1.0));
@@ -887,14 +909,19 @@ window.ModeRunner = (function () {
       ctx.restore();
     }
 
-    // 绑定全平台精准控制（滑屏 + 点左中右直达车道 + 底部A/B/C直选 + 键盘 1/2/3/方向键）
+    // 绑定全平台精准控制（滑屏 + 点左中右直达车道 + 底部A/B/C直选 + 键盘 1/2/3/方向键/回车确认）
     const onKD = e => {
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLane(-1);
       else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveLane(1);
       else if (e.key === '1') setLaneDirect(0);
       else if (e.key === '2') setLaneDirect(1);
       else if (e.key === '3') setLaneDirect(2);
-      else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') { e.preventDefault(); doJump(); }
+      else if (e.key === 'Enter' && gatePaused) { e.preventDefault(); setLaneDirect(lane, true); }
+      else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+        e.preventDefault();
+        if (gatePaused) setLaneDirect(lane, true);
+        else doJump();
+      }
     };
     window.addEventListener('keydown', onKD);
     cleanupFns.push(() => window.removeEventListener('keydown', onKD));
