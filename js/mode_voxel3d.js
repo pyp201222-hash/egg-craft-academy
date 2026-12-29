@@ -469,10 +469,18 @@ window.ModeVoxel3D = (function () {
 
     function openLuckyQuiz(bx, by, bz) {
       paused = true;
+      if (drag && dragId !== null) {
+        try { dom.releasePointerCapture(dragId); } catch (e) {}
+      }
+      drag = false;
+      dragId = null;
+      dpad.fwd = dpad.back = dpad.left = dpad.right = dpad.jump = false;
+
       window.SoundFX.gacha();
       const curState = window.GameStore.getState();
       const q = window.CurriculumDB.getQuestion(subject, curState.analytics.wrongPool);
-      let answered = false;
+      let selectedIdx = null;
+      let submitted = false;
 
       overlayEl.classList.remove('hidden');
       overlayEl.innerHTML = `
@@ -480,47 +488,85 @@ window.ModeVoxel3D = (function () {
           <div class="q-tag q-tag-review" style="display:inline-block">❓ 3D 黄金幸运方块挑战！</div>
           <div style="font-size:clamp(18px,3.6vw,24px);font-weight:900;margin:10px 0 6px">${q.q}</div>
           ${q.visualHtml ? `<div style="display:flex;justify-content:center;margin:6px 0">${q.visualHtml}</div>` : ''}
-          ${q.speakText ? `<div style="margin:6px 0"><button class="btn btn-sm btn-blue" id="btnVoxSpeak">🔊 听英语 (${q.speakText})</button></div>` : ''}
+          ${q.speakText ? `<div style="margin:6px 0"><button type="button" class="btn btn-sm btn-blue" id="btnVoxSpeak">🔊 听英语 (${q.speakText})</button></div>` : ''}
           <div class="options-2x2">
-            ${q.options.map((opt, idx) => `<button class="opt-btn vox-opt" data-idx="${idx}">${opt}</button>`).join('')}
+            ${q.options.map((opt, idx) => `<button type="button" class="opt-btn vox-opt" data-idx="${idx}">${opt}</button>`).join('')}
           </div>
           <div id="voxQuizFb"></div>
+          <div id="voxQuizActions" style="margin-top:12px">
+            <button type="button" class="btn btn-green" id="btnVoxConfirm" style="width:100%;opacity:0.55" disabled>
+              👆 请先点选上面一个答案
+            </button>
+          </div>
         </div>`;
 
       if (q.speakText) {
         const sp = overlayEl.querySelector('#btnVoxSpeak');
-        if (sp) sp.addEventListener('click', () => window.SoundFX.speak(q.speakText, 'en-US'));
+        if (sp) sp.addEventListener('click', e => { e.stopPropagation(); window.SoundFX.speak(q.speakText, 'en-US'); });
         window.SoundFX.speak(q.speakText, 'en-US');
       }
 
-      overlayEl.querySelectorAll('.vox-opt').forEach(btn => {
-        btn.addEventListener('click', () => {
-          if (answered) return;
-          answered = true;
-          const idx = Number(btn.dataset.idx);
-          const isRight = idx === q.ans;
-          window.GameStore.recordAnswer(q, isRight);
-          overlayEl.querySelectorAll('.vox-opt').forEach((b, i) => {
-            if (i === q.ans) b.classList.add('right');
-            else if (i === idx) b.classList.add('wrong');
-          });
-          const fb = overlayEl.querySelector('#voxQuizFb');
-          if (isRight) {
-            jetpackTime = 22;
-            window.GameStore.grantReward({ coins: 30, stars: 2 });
-            window.SoundFX.turbo();
-            spawnShards(bx, by, bz, 0xfde047);
-            setVoxel(bx, by, bz, null, false);
-            fb.className = 'feedback-banner ok';
-            fb.innerHTML = '🚀 回答正确！+30🪙 并解锁【22秒火箭喷气背包】，按住跳跃键飞上天空拿宝石！';
-            setTimeout(() => { overlayEl.classList.add('hidden'); paused = false; }, 1050);
-          } else {
-            window.SoundFX.wrong();
-            fb.className = 'feedback-banner bad';
-            fb.innerHTML = `💡 正确答案是【${q.options[q.ans]}】(${q.tip || ''})，再敲一次试试吧！`;
-            setTimeout(() => { overlayEl.classList.add('hidden'); paused = false; }, 1450);
-          }
+      const confirmBtn = overlayEl.querySelector('#btnVoxConfirm');
+
+      function submitAnswer() {
+        if (submitted || selectedIdx === null) return;
+        submitted = true;
+        const idx = selectedIdx;
+        const isRight = idx === q.ans;
+        try { window.GameStore.recordAnswer(q, isRight); } catch (e) {}
+        overlayEl.querySelectorAll('.vox-opt').forEach((b, i) => {
+          b.classList.remove('selected-opt');
+          if (i === q.ans) b.classList.add('right');
+          else if (i === idx) b.classList.add('wrong');
         });
+        const fb = overlayEl.querySelector('#voxQuizFb');
+        const actWrap = overlayEl.querySelector('#voxQuizActions');
+        if (isRight) {
+          jetpackTime = 22;
+          window.GameStore.grantReward({ coins: 30, stars: 2 });
+          try { window.SoundFX.turbo(); } catch (e) {}
+          spawnShards(bx, by, bz, 0xfde047);
+          setVoxel(bx, by, bz, null, false);
+          fb.className = 'feedback-banner ok';
+          fb.innerHTML = '🚀 回答正确！+30🪙 并解锁【22秒火箭喷气背包】，按住跳跃键飞上天空拿宝石！';
+        } else {
+          try { window.SoundFX.wrong(); } catch (e) {}
+          fb.className = 'feedback-banner bad';
+          fb.innerHTML = `💡 正确答案是【${q.options[q.ans]}】(${q.tip || ''})，再敲一次试试吧！`;
+        }
+        let closed = false;
+        const goBack = () => {
+          if (closed) return;
+          closed = true;
+          overlayEl.classList.add('hidden');
+          paused = false;
+        };
+        actWrap.innerHTML = `<button type="button" class="btn btn-primary" id="btnVoxResume" style="width:100%">🚀 马上回到 3D 世界！</button>`;
+        actWrap.querySelector('#btnVoxResume').addEventListener('click', e => { e.stopPropagation(); goBack(); });
+        setTimeout(goBack, isRight ? 1300 : 2100);
+      }
+
+      overlayEl.querySelectorAll('.vox-opt').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          if (submitted) return;
+          const idx = Number(btn.dataset.idx);
+          if (selectedIdx === idx) {
+            submitAnswer();
+            return;
+          }
+          selectedIdx = idx;
+          window.SoundFX.click();
+          overlayEl.querySelectorAll('.vox-opt').forEach((b, i) => b.classList.toggle('selected-opt', i === idx));
+          confirmBtn.disabled = false;
+          confirmBtn.style.opacity = '1';
+          confirmBtn.textContent = `✅ 确认选【${q.options[idx]}】！`;
+        });
+      });
+
+      confirmBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        submitAnswer();
       });
     }
 

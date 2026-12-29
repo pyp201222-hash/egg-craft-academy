@@ -404,17 +404,29 @@ button, input, select, textarea { font-family: inherit; }
   margin-bottom: 2px;
 }
 
-/* 零重叠 A/B/C 三列直选冲门大卡片 */
+/* 零重叠 A/B/C 三列直选冲门大卡片 + 确认冲刺按钮 */
 .runner-choice-dock {
   position: absolute;
   left: 50%;
   bottom: calc(92px + var(--safe-bottom));
   transform: translateX(-50%);
-  z-index: 18;
+  z-index: 22;
   width: min(96%, 600px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  touch-action: manipulation;
+}
+.rc-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
+}
+.rc-confirm-btn {
+  width: 100%;
+  min-height: 44px;
+  font-size: 15px;
+  border: 3px solid #FFFFFF;
 }
 .rc-btn {
   border: 3px solid rgba(255, 255, 255, 0.9);
@@ -517,13 +529,15 @@ button, input, select, textarea { font-family: inherit; }
 .action-overlay {
   position: absolute;
   inset: 0;
-  z-index: 25;
-  background: rgba(14, 11, 28, 0.76);
+  z-index: 30;
+  background: rgba(14, 11, 28, 0.78);
   backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 14px;
+  touch-action: manipulation;
+  pointer-events: auto;
 }
 
 .overlay-panel {
@@ -570,6 +584,12 @@ button, input, select, textarea { font-family: inherit; }
   cursor: pointer; word-break: break-word;
 }
 .opt-btn:hover { border-color: var(--accent-orange); background: #FFF5EC; }
+.opt-btn.selected-opt {
+  border-color: #FF4F7B;
+  background: linear-gradient(135deg, #FFF0F6, #FFE8CC);
+  box-shadow: 0 0 0 4px rgba(255, 79, 123, 0.28);
+  transform: scale(1.03);
+}
 .opt-btn.right { background: #DCFCE7; border-color: #22C55E; color: #166534; }
 .opt-btn.wrong { background: #FEE2E2; border-color: #EF4444; color: #991B1B; }
 

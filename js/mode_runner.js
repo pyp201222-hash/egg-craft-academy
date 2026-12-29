@@ -180,13 +180,17 @@ window.ModeRunner = (function () {
       };
     }
 
-    function setLaneDirect(targetLane) {
+    function setLaneDirect(targetLane, instantDash = false) {
       if (!running || ended) return;
       const clamped = Math.max(0, Math.min(2, targetLane));
-      if (clamped !== lane) {
-        lane = clamped;
-        window.SoundFX.whoosh();
-        updateChoiceDockHighlight();
+      const sameLane = clamped === lane;
+      lane = clamped;
+      window.SoundFX.whoosh();
+      updateChoiceDockHighlight();
+      // 如果已经在目标车道再点一次（或点确认冲刺），立刻把大门拉近并加速冲破！
+      if ((sameLane || instantDash) && activeGate && !activeGate.resolved) {
+        activeGate.z = Math.min(activeGate.z, 0.14);
+        window.SoundFX.hop();
       }
     }
 
@@ -202,6 +206,7 @@ window.ModeRunner = (function () {
 
     function updateChoiceDockHighlight() {
       if (!activeGate) return;
+      choiceDock.onpointerdown = e => e.stopPropagation();
       choiceDock.querySelectorAll('.rc-btn').forEach(btn => {
         const l = Number(btn.dataset.lane);
         btn.classList.toggle('locked-lane', l === lane);
@@ -234,20 +239,50 @@ window.ModeRunner = (function () {
         rqAudioWrap.innerHTML = '';
       }
 
-      // 渲染零重叠 3 列直选冲门大按钮（红A / 蓝B / 绿C 严格对应左/中/右发光门！）
+      // 渲染零重叠 3 列直选冲门大按钮 + 底部显式“确认冲刺”大按钮
       const letters = ['A', 'B', 'C'];
       choiceDock.classList.remove('hidden');
-      choiceDock.innerHTML = three.map((txt, idx) => `
-        <button class="rc-btn rc-${idx} ${lane === idx ? 'locked-lane' : ''}" data-lane="${idx}">
-          <span class="rc-badge">${letters[idx]}</span>
-          <span class="rc-txt">${txt}</span>
-        </button>`).join('');
+      choiceDock.innerHTML = `
+        <div class="rc-grid">
+          ${three.map((txt, idx) => `
+            <button type="button" class="rc-btn rc-${idx} ${lane === idx ? 'locked-lane' : ''}" data-lane="${idx}">
+              <span class="rc-badge">${letters[idx]}</span>
+              <span class="rc-txt">${txt}</span>
+            </button>`).join('')}
+        </div>
+        <button type="button" class="btn btn-gold rc-confirm-btn" id="btnGateConfirm">⚡ 确认选【${letters[lane]}】并立刻冲破大门！</button>`;
+
+      const updateConfirmLabel = () => {
+        const cb = choiceDock.querySelector('#btnGateConfirm');
+        if (cb) cb.textContent = `⚡ 确认选【${letters[lane]}】并立刻冲破大门！`;
+      };
+
+      choiceDock.onpointerdown = e => e.stopPropagation();
       choiceDock.querySelectorAll('.rc-btn').forEach(btn => {
-        btn.addEventListener('pointerdown', e => {
+        const handlePick = e => {
+          e.preventDefault();
           e.stopPropagation();
-          setLaneDirect(Number(btn.dataset.lane));
-        });
+          const targetL = Number(btn.dataset.lane);
+          if (targetL === lane) {
+            setLaneDirect(targetL, true);
+          } else {
+            setLaneDirect(targetL, false);
+            updateConfirmLabel();
+          }
+        };
+        btn.addEventListener('pointerup', handlePick);
+        btn.addEventListener('click', e => e.stopPropagation());
       });
+
+      const confirmBtn = choiceDock.querySelector('#btnGateConfirm');
+      if (confirmBtn) {
+        confirmBtn.addEventListener('pointerup', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          setLaneDirect(lane, true);
+        });
+        confirmBtn.addEventListener('click', e => e.stopPropagation());
+      }
     }
 
     function spawnTrackEntity() {

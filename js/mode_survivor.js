@@ -206,11 +206,22 @@ window.ModeSurvivor = (function () {
       }
     }
 
+    function releaseJoystick() {
+      if (joy.active && joy.id !== null) {
+        try { canvas.releasePointerCapture(joy.id); } catch (e) {}
+      }
+      joy.active = false;
+      joy.id = null;
+      joy.dx = 0;
+      joy.dy = 0;
+    }
+
     function openLevelUpModal() {
       paused = true;
+      releaseJoystick();
       window.SoundFX.gacha();
       const choices = Object.keys(SKILL_META).sort(() => Math.random() - 0.5).slice(0, 3);
-      let picked = null;
+      let picked = choices[0];
 
       function showPick() {
         overlayEl.classList.remove('hidden');
@@ -218,12 +229,12 @@ window.ModeSurvivor = (function () {
           <div class="overlay-panel">
             <div class="q-tag q-tag-review" style="display:inline-block">⚡ 战斗升级 Lv.${player.level}</div>
             <h2 style="margin:6px 0 4px">选择你要强化的炫酷大招！</h2>
-            <p style="margin:0;font-size:13px;color:var(--ink-sub)">选完答对 1 道闪现题，立刻触发 <strong>🌟 金色双倍升级 + 全屏核爆冲击波</strong>！</p>
+            <p style="margin:0;font-size:13px;color:var(--ink-sub)">点选技能后答对 1 道闪现题，立刻触发 <strong>🌟 金色双倍升级 + 全屏核爆冲击波</strong>！</p>
             <div class="skill-cards-row">
               ${choices.map(id => {
                 const m = SKILL_META[id];
                 return `
-                  <button class="skill-card" data-sk="${id}">
+                  <button type="button" class="skill-card ${id === picked ? 'picked' : ''}" data-sk="${id}">
                     <span style="font-size:34px">${m.icon}</span>
                     <strong style="font-size:14px">${m.name}</strong>
                     <span class="q-tag">Lv.${skills[id]}</span>
@@ -231,75 +242,142 @@ window.ModeSurvivor = (function () {
                   </button>`;
               }).join('')}
             </div>
+            <button type="button" class="btn btn-primary" id="btnConfirmSkill" style="width:100%;margin-top:6px">
+              ✅ 确认强化【${SKILL_META[picked].name}】，去答题觉醒！
+            </button>
           </div>`;
+
+        const bindSkillCard = btn => {
+          window.SoundFX.click();
+          picked = btn.dataset.sk;
+          overlayEl.querySelectorAll('[data-sk]').forEach(el => el.classList.toggle('picked', el.dataset.sk === picked));
+          const cb = overlayEl.querySelector('#btnConfirmSkill');
+          if (cb) cb.textContent = `✅ 确认强化【${SKILL_META[picked].name}】，去答题觉醒！`;
+        };
         overlayEl.querySelectorAll('[data-sk]').forEach(btn => {
-          btn.addEventListener('click', () => { window.SoundFX.click(); picked = btn.dataset.sk; showQuiz(); });
+          btn.addEventListener('click', e => { e.stopPropagation(); bindSkillCard(btn); });
         });
+        const confirmSkillBtn = overlayEl.querySelector('#btnConfirmSkill');
+        if (confirmSkillBtn) {
+          confirmSkillBtn.addEventListener('click', e => {
+            e.stopPropagation();
+            window.SoundFX.hop();
+            showQuiz();
+          });
+        }
       }
 
       function showQuiz() {
         const curState = window.GameStore.getState();
         const q = window.CurriculumDB.getQuestion(subject, curState.analytics.wrongPool);
-        let answered = false;
+        let selectedIdx = null;
+        let submitted = false;
+
         overlayEl.innerHTML = `
           <div class="overlay-panel">
             <div class="q-tag" style="display:inline-block">🔥 ${SKILL_META[picked].icon} ${SKILL_META[picked].name} · 金色觉醒</div>
             <div style="font-size:clamp(18px,3.6vw,24px);font-weight:900;margin:10px 0 6px">${q.q}</div>
             ${q.visualHtml ? `<div style="display:flex;justify-content:center;margin:6px 0">${q.visualHtml}</div>` : ''}
-            ${q.speakText ? `<div style="margin:6px 0"><button class="btn btn-sm btn-blue" id="btnSurvSpeak">🔊 听英语 (${q.speakText})</button></div>` : ''}
+            ${q.speakText ? `<div style="margin:6px 0"><button type="button" class="btn btn-sm btn-blue" id="btnSurvSpeak">🔊 听英语 (${q.speakText})</button></div>` : ''}
             <div class="options-2x2">
-              ${q.options.map((opt, idx) => `<button class="opt-btn surv-opt" data-idx="${idx}">${opt}</button>`).join('')}
+              ${q.options.map((opt, idx) => `<button type="button" class="opt-btn surv-opt" data-idx="${idx}">${opt}</button>`).join('')}
             </div>
             <div id="survQuizFb"></div>
+            <div id="survQuizActions" style="margin-top:12px">
+              <button type="button" class="btn btn-green" id="btnSurvConfirm" style="width:100%;opacity:0.55" disabled>
+                👆 请先点选上面一个答案
+              </button>
+            </div>
           </div>`;
 
         if (q.speakText) {
           const sp = overlayEl.querySelector('#btnSurvSpeak');
-          if (sp) sp.addEventListener('click', () => window.SoundFX.speak(q.speakText, 'en-US'));
+          if (sp) sp.addEventListener('click', e => { e.stopPropagation(); window.SoundFX.speak(q.speakText, 'en-US'); });
           window.SoundFX.speak(q.speakText, 'en-US');
         }
 
-        overlayEl.querySelectorAll('.surv-opt').forEach(btn => {
-          btn.addEventListener('click', () => {
-            if (answered) return;
-            answered = true;
-            const idx = Number(btn.dataset.idx);
-            const isRight = idx === q.ans;
-            window.GameStore.recordAnswer(q, isRight);
-            overlayEl.querySelectorAll('.surv-opt').forEach((b, i) => {
-              if (i === q.ans) b.classList.add('right');
-              else if (i === idx) b.classList.add('wrong');
-            });
-            const fb = overlayEl.querySelector('#survQuizFb');
-            if (isRight) {
-              skills[picked] += 2;
-              player.hp = Math.min(player.maxHp, player.hp + 25);
-              earnedCoins += 15;
-              window.SoundFX.turbo();
-              fb.className = 'feedback-banner ok';
-              fb.innerHTML = `🌟 金色觉醒成功！${SKILL_META[picked].name} 连升 2 级 + 回血 + 释放全屏清屏核爆！`;
-              setTimeout(() => {
-                overlayEl.classList.add('hidden');
-                paused = false;
-                addShake(16, 0.36);
-                screenFlash = 0.6;
-                window.SoundFX.boom();
-                shockwaves.push({ x: player.x, y: player.y, r: 20, maxR: 500, color: '#FACC15', alpha: 1 });
-                enemies.forEach(e => {
-                  if (Math.hypot(e.x - player.x, e.y - player.y) < 500) damageEnemy(e, e.isBoss ? 90 : 999);
-                });
-                enemies = enemies.filter(e => e.hp > 0);
-              }, 850);
-            } else {
-              skills[picked] += 1;
-              window.SoundFX.wrong();
-              fb.className = 'feedback-banner bad';
-              fb.innerHTML = `💡 正解是【${q.options[q.ans]}】(${q.tip || ''})，已获得普通 Lv.+1 技能，继续割草！`;
-              setTimeout(() => { overlayEl.classList.add('hidden'); paused = false; }, 1400);
-            }
-            player.speed = 235 + skills.boots * 25;
-            player.pickupRange = 105 + skills.boots * 48;
+        const confirmBtn = overlayEl.querySelector('#btnSurvConfirm');
+
+        function resumeAfterQuiz(isRight) {
+          overlayEl.classList.add('hidden');
+          paused = false;
+          if (isRight) {
+            try {
+              addShake(16, 0.36);
+              screenFlash = 0.6;
+              window.SoundFX.boom();
+              shockwaves.push({ x: player.x, y: player.y, r: 20, maxR: 500, color: '#FACC15', alpha: 1 });
+              enemies.forEach(e => {
+                if (Math.hypot(e.x - player.x, e.y - player.y) < 500) damageEnemy(e, e.isBoss ? 90 : 999);
+              });
+              enemies = enemies.filter(e => e.hp > 0);
+            } catch (err) {}
+          }
+        }
+
+        function submitAnswer() {
+          if (submitted || selectedIdx === null) return;
+          submitted = true;
+          const idx = selectedIdx;
+          const isRight = idx === q.ans;
+          try { window.GameStore.recordAnswer(q, isRight); } catch (err) {}
+
+          overlayEl.querySelectorAll('.surv-opt').forEach((b, i) => {
+            b.classList.remove('selected-opt');
+            if (i === q.ans) b.classList.add('right');
+            else if (i === idx) b.classList.add('wrong');
           });
+
+          const fb = overlayEl.querySelector('#survQuizFb');
+          const actWrap = overlayEl.querySelector('#survQuizActions');
+          if (isRight) {
+            skills[picked] += 2;
+            player.hp = Math.min(player.maxHp, player.hp + 25);
+            earnedCoins += 15;
+            try { window.SoundFX.turbo(); } catch (e) {}
+            fb.className = 'feedback-banner ok';
+            fb.innerHTML = `🌟 金色觉醒成功！${SKILL_META[picked].name} 连升 2 级 + 回血 + 释放全屏清屏核爆！`;
+          } else {
+            skills[picked] += 1;
+            try { window.SoundFX.wrong(); } catch (e) {}
+            fb.className = 'feedback-banner bad';
+            fb.innerHTML = `💡 正解是【${q.options[q.ans]}】(${q.tip || ''})，已获得普通 Lv.+1 技能，继续割草！`;
+          }
+          player.speed = 235 + skills.boots * 25;
+          player.pickupRange = 105 + skills.boots * 48;
+
+          let resumed = false;
+          const goBack = () => {
+            if (resumed) return;
+            resumed = true;
+            resumeAfterQuiz(isRight);
+          };
+          actWrap.innerHTML = `<button type="button" class="btn btn-primary" id="btnSurvResume" style="width:100%">⚔️ 立即返回战场释放大招！</button>`;
+          actWrap.querySelector('#btnSurvResume').addEventListener('click', e => { e.stopPropagation(); goBack(); });
+          setTimeout(goBack, isRight ? 1200 : 2000);
+        }
+
+        overlayEl.querySelectorAll('.surv-opt').forEach(btn => {
+          btn.addEventListener('click', e => {
+            e.stopPropagation();
+            if (submitted) return;
+            const idx = Number(btn.dataset.idx);
+            if (selectedIdx === idx) {
+              submitAnswer();
+              return;
+            }
+            selectedIdx = idx;
+            window.SoundFX.click();
+            overlayEl.querySelectorAll('.surv-opt').forEach((b, i) => b.classList.toggle('selected-opt', i === idx));
+            confirmBtn.disabled = false;
+            confirmBtn.style.opacity = '1';
+            confirmBtn.textContent = `✅ 确认选【${q.options[idx]}】！`;
+          });
+        });
+
+        confirmBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          submitAnswer();
         });
       }
       showPick();
