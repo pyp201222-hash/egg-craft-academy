@@ -168,14 +168,15 @@ window.ModeRunner = (function () {
     }
 
     function project(laneFloat, z, elev = 0) {
+      const safeZ = Math.max(0.0, Math.min(1.2, z));
       const horizonY = H * 0.28;
       const groundY = H * 0.84;
-      const depth = 1 / (0.26 + z * 2.45);
-      const norm = (depth - 1 / 2.71) / (1 / 0.26 - 1 / 2.71);
+      const depth = 1 / (0.26 + safeZ * 2.45);
+      const norm = Math.max(0, (depth - 1 / 2.71) / (1 / 0.26 - 1 / 2.71));
       const y = horizonY + (groundY - horizonY) * norm;
       const roadHalfW = Math.min(W * 0.49, 360) * (0.16 + 0.84 * norm);
       const laneSpacing = roadHalfW * 0.67;
-      const scale = 0.22 + 0.98 * norm;
+      const scale = Math.max(0.12, 0.22 + 0.98 * norm);
       return {
         x: W * 0.5 + (laneFloat - 1) * laneSpacing,
         y: y - elev * scale,
@@ -186,17 +187,54 @@ window.ModeRunner = (function () {
       };
     }
 
+    function resolveActiveGate() {
+      if (!activeGate || activeGate.resolved) return;
+      activeGate.resolved = true;
+      const gate = activeGate;
+      activeGate = null;
+
+      const isRight = lane === gate.ansLane;
+      try { window.GameStore.recordAnswer(gate.question, isRight); } catch (e) {}
+
+      qBanner.classList.add('hidden');
+      choiceDock.classList.add('hidden');
+
+      const playerPos = project(laneVisual, 0.04, jumpY * 0.16);
+      if (isRight) {
+        gatesCleared++;
+        squad = Math.min(18, squad + 2);
+        runCoins += doubleTimer > 0 ? 36 : 18;
+        turboTimer = 3.2;
+        addShake(11, 0.26);
+        window.SoundFX.turbo();
+        spawnParticles(playerPos.x, playerPos.y - 30, '#FACC15', 30);
+        spawnParticles(playerPos.x, playerPos.y - 30, '#38BDF8', 22);
+        addPopup(W * 0.5, H * 0.38, '🌈 完美破门！蛋仔大军 +2 · 彩虹无敌狂飙！', '#4ADE80');
+      } else {
+        hurtFlash = 1;
+        addShake(13, 0.28);
+        window.SoundFX.wrong();
+        const ansTxt = gate.labels[gate.ansLane];
+        addPopup(W * 0.5, H * 0.38, `⚡ 正解是【${ansTxt}】`, '#FDE047');
+        if (hoverboard > 0) {
+          hoverboard = 0;
+        } else if (squad > 1) {
+          squad = Math.max(1, squad - 1);
+        } else {
+          finishRun(false);
+        }
+      }
+    }
+
     function setLaneDirect(targetLane, instantDash = false) {
       if (!running || ended) return;
       const clamped = Math.max(0, Math.min(2, targetLane));
-      const sameLane = clamped === lane;
       lane = clamped;
       window.SoundFX.whoosh();
       updateChoiceDockHighlight();
-      // 如果已经在目标车道再点一次（或点确认冲刺），立刻把大门拉近并加速冲破！
-      if ((sameLane || instantDash) && activeGate && !activeGate.resolved) {
-        activeGate.z = Math.min(activeGate.z, 0.14);
-        window.SoundFX.hop();
+      if (instantDash && activeGate && !activeGate.resolved) {
+        laneVisual = clamped;
+        resolveActiveGate();
       }
     }
 
@@ -268,7 +306,7 @@ window.ModeRunner = (function () {
 
       choiceDock.onpointerdown = e => e.stopPropagation();
       choiceDock.querySelectorAll('.rc-btn').forEach(btn => {
-        const handlePick = e => {
+        btn.addEventListener('click', e => {
           e.preventDefault();
           e.stopPropagation();
           const targetL = Number(btn.dataset.lane);
@@ -278,19 +316,16 @@ window.ModeRunner = (function () {
             setLaneDirect(targetL, false);
             updateConfirmLabel();
           }
-        };
-        btn.addEventListener('pointerup', handlePick);
-        btn.addEventListener('click', e => e.stopPropagation());
+        });
       });
 
       const confirmBtn = choiceDock.querySelector('#btnGateConfirm');
       if (confirmBtn) {
-        confirmBtn.addEventListener('pointerup', e => {
+        confirmBtn.addEventListener('click', e => {
           e.preventDefault();
           e.stopPropagation();
           setLaneDirect(lane, true);
         });
-        confirmBtn.addEventListener('click', e => e.stopPropagation());
       }
     }
 
@@ -512,44 +547,13 @@ window.ModeRunner = (function () {
           }
         }
       });
-      entities = entities.filter(o => o.z > -0.15 && !o.hit);
+      entities = entities.filter(o => o.z > 0.0 && !o.hit);
 
       // 冲门判定
       if (activeGate) {
         activeGate.z -= curSpeed * 0.50 * dt;
         if (!activeGate.resolved && activeGate.z <= 0.08) {
-          activeGate.resolved = true;
-          const isRight = lane === activeGate.ansLane;
-          window.GameStore.recordAnswer(activeGate.question, isRight);
-
-          qBanner.classList.add('hidden');
-          choiceDock.classList.add('hidden');
-
-          if (isRight) {
-            gatesCleared++;
-            squad = Math.min(18, squad + 2);
-            runCoins += 18;
-            turboTimer = 3.2;
-            addShake(11, 0.26);
-            window.SoundFX.turbo();
-            spawnParticles(playerPos.x, playerPos.y - 30, '#FACC15', 30);
-            spawnParticles(playerPos.x, playerPos.y - 30, '#38BDF8', 22);
-            addPopup(W * 0.5, H * 0.38, '🌈 完美破门！蛋仔大军 +2 · 彩虹无敌狂飙！', '#4ADE80');
-          } else {
-            hurtFlash = 1;
-            addShake(13, 0.28);
-            window.SoundFX.wrong();
-            const ansTxt = activeGate.labels[activeGate.ansLane];
-            addPopup(W * 0.5, H * 0.38, `⚡ 正解是【${ansTxt}】`, '#FDE047');
-            if (hoverboard > 0) {
-              hoverboard = 0;
-            } else if (squad > 1) {
-              squad = Math.max(1, squad - 1);
-            } else {
-              finishRun(false);
-            }
-          }
-          activeGate = null;
+          resolveActiveGate();
         }
       }
 
@@ -717,9 +721,9 @@ window.ModeRunner = (function () {
         ctx.restore();
       }
 
-      // 6. 远到近绘制实体（立体列车、栏杆、金币、滑板磁铁、发光大门）
-      const drawables = entities.map(o => ({ z: o.z, kind: 'ent', item: o }));
-      if (activeGate) drawables.push({ z: activeGate.z, kind: 'gate', item: activeGate });
+      // 6. 远到近绘制实体（仅绘制视野内 z > 0.01 的实体，杜绝透视越界）
+      const drawables = entities.filter(o => o.z > 0.01).map(o => ({ z: o.z, kind: 'ent', item: o }));
+      if (activeGate && activeGate.z > 0.01) drawables.push({ z: activeGate.z, kind: 'gate', item: activeGate });
       drawables.sort((a, b) => b.z - a.z);
 
       drawables.forEach(d => {

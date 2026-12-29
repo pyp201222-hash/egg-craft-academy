@@ -21,7 +21,8 @@ window.GameSprites = (function () {
   }
 
   function rrect(ctx, x, y, w, h, r) {
-    const rad = Math.min(r, w / 2, h / 2);
+    if (w <= 0 || h <= 0) return;
+    const rad = Math.max(0, Math.min(r || 0, w / 2, h / 2));
     ctx.beginPath();
     ctx.moveTo(x + rad, y);
     ctx.arcTo(x + w, y, x + w, y + h, rad);
@@ -218,6 +219,7 @@ window.GameSprites = (function () {
 
   // 2. 高速 3D 立体彩绘高铁车厢（零 shadowBlur，立体感十足）
   function drawSubwayTrain(ctx, x, y, w, h, colorMain, colorAccent, scale) {
+    if (w <= 4 || h <= 4 || scale <= 0.05) return;
     ctx.save();
     const x0 = x - w / 2;
     const y0 = y - h;
@@ -274,6 +276,7 @@ window.GameSprites = (function () {
 
   // 3. 高速双柱警示跳跃栏杆
   function drawJumpBarrier(ctx, x, y, w, h, scale) {
+    if (w <= 4 || h <= 4 || scale <= 0.05) return;
     ctx.save();
     const x0 = x - w / 2;
     const y0 = y - h;

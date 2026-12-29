@@ -1,24 +1,24 @@
-// 轻量离线加速 Service Worker v7（60FPS & 英语高清真人发声修复版）
-const CACHE_NAME = 'eggcraft-v7';
+// 轻量离线加速 Service Worker v8（彻底修复跑酷负半径崩溃与确认即冲破）
+const CACHE_NAME = 'eggcraft-v8';
 const PRECACHE = [
   './',
   './index.html',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './css/styles.css?v=7',
-  './vendor/three.min.js?v=7',
-  './js/sound.js?v=7',
-  './js/qrcode.js?v=7',
-  './js/themes.js?v=7',
-  './js/curriculum.js?v=7',
-  './js/storage.js?v=7',
-  './js/avatar.js?v=7',
-  './js/sprites.js?v=7',
-  './js/mode_runner.js?v=7',
-  './js/mode_survivor.js?v=7',
-  './js/mode_voxel3d.js?v=7',
-  './js/app.js?v=7'
+  './css/styles.css?v=8',
+  './vendor/three.min.js?v=8',
+  './js/sound.js?v=8',
+  './js/qrcode.js?v=8',
+  './js/themes.js?v=8',
+  './js/curriculum.js?v=8',
+  './js/storage.js?v=8',
+  './js/avatar.js?v=8',
+  './js/sprites.js?v=8',
+  './js/mode_runner.js?v=8',
+  './js/mode_survivor.js?v=8',
+  './js/mode_voxel3d.js?v=8',
+  './js/app.js?v=8'
 ];
 
 self.addEventListener('install', event => {

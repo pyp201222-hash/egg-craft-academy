@@ -203,7 +203,7 @@ window.AppUI = (function () {
     root.innerHTML = `
       <div class="hub-banner">
         <div>
-          <h2>🔥 欢迎来到蛋仔方块大冒险！(v7)</h2>
+          <h2>🔥 欢迎来到蛋仔方块大冒险！(v8)</h2>
           <p>三大 60 帧高能动作模式任意切换！赚金币抽五大主题盲盒，穿戴皮肤直接进跑酷和割草战场，电脑、普通手机和折叠屏进度实时同步！</p>
         </div>
         <div class="hero-avatar" id="heroEggyTap" style="cursor:pointer" title="点我打招呼">
