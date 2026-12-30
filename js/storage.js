@@ -1,17 +1,17 @@
-// 存档、多端实时同步（局域网自动同步 + GitHub 私有 Gist 云同步 + 离线接力码）+ 三模式统计与3D世界保存
+// 存档、多端实时同步 + 三模式统计 + 5大巨型3D世界保存 +《奇趣博物图鉴》收集系统
 window.GameStore = (function () {
   const LOCAL_KEY = 'eggcraft_academy_save_v2';
   const SYNC_CFG_KEY = 'eggcraft_sync_cfg_v1';
 
   function createDefaultState() {
     return {
-      version: 2,
+      version: 3,
       updatedAt: Date.now(),
       profile: {
         name: '小甜心蛋仔',
-        grade: '人教版二年级上册'
+        grade: '二年级全能探险家'
       },
-      coins: 150,
+      coins: 180,
       stars: 0,
       worldTheme: 'pets',
       avatar: {
@@ -22,7 +22,8 @@ window.GameStore = (function () {
       },
       ownedWardrobe: [...window.ThemesDB.getStarterWardrobeIds(), 'back_wings'],
       inventory: window.ThemesDB.getStarterInventory(),
-      // 三大刺激模式最高记录与已解锁关卡
+      //《奇趣博物图鉴》已解锁卡片 ID 列表
+      unlockedCards: ['card_trex', 'card_tiangong'],
       highScores: {
         runner_3d: 0,
         survivor_io: 0,
@@ -33,22 +34,22 @@ window.GameStore = (function () {
         survivor_io: 1,
         voxel_3d: 1
       },
-      // 3D 方块世界 5 座岛屿各自独立的自定义建造存档（双端自动同步！）
       voxels3d: {},
       voxels3dByStage: {},
       settings: {
         muted: false,
         bgmMuted: false,
-        speechRate: 0.85,
-        runnerSpeed: 'normal', // 'chill' | 'normal' | 'turbo'
+        speechRate: 1.0,
+        runnerSpeed: 'normal',
+        voxelCamMode: 'third', // 'third' (第三人称看3D蛋仔) | 'first' (第一人称精细建造)
         eyeCareMinutes: 20
       },
       analytics: {
         games: {
-          runner_3d: { name: '🏃 极速冲门跑酷', plays: 0, seconds: 0 },
-          survivor_io: { name: '⚔️ 魔法割草大乱斗', plays: 0, seconds: 0 },
-          voxel_3d: { name: '🧱 3D方块大冒险', plays: 0, seconds: 0 },
-          gacha_dress: { name: '🎁 盲盒与换装', plays: 0, seconds: 0 }
+          runner_3d: { name: '🚄 地铁极速冲门跑酷', plays: 0, seconds: 0 },
+          survivor_io: { name: '⚔️ 弹壳魔法割草大乱斗', plays: 0, seconds: 0 },
+          voxel_3d: { name: '🌍 3D开放世界大冒险', plays: 0, seconds: 0 },
+          gacha_dress: { name: '🎁 盲盒换装与博物图鉴', plays: 0, seconds: 0 }
         },
         themeScore: {
           pets: 1,
@@ -61,7 +62,10 @@ window.GameStore = (function () {
           math: { right: 0, wrong: 0 },
           chinese: { right: 0, wrong: 0 },
           english: { right: 0, wrong: 0 },
-          logic: { right: 0, wrong: 0 }
+          logic: { right: 0, wrong: 0 },
+          science: { right: 0, wrong: 0 },
+          world: { right: 0, wrong: 0 },
+          culture: { right: 0, wrong: 0 }
         },
         wrongPool: []
       }
@@ -102,21 +106,22 @@ window.GameStore = (function () {
     merged.inventory = Object.assign({}, def.inventory, loaded.inventory);
     merged.voxels3d = Object.assign({}, loaded.voxels3d || {});
     merged.voxels3dByStage = Object.assign({}, loaded.voxels3dByStage || {});
-    // 兼容迁移：把早期第 1 关的 voxels3d 无缝保留到第 1 岛存档里
     if (Object.keys(merged.voxels3d).length > 0 && !merged.voxels3dByStage['1']) {
       merged.voxels3dByStage['1'] = Object.assign({}, merged.voxels3d);
     }
     merged.ownedWardrobe = Array.from(new Set([...def.ownedWardrobe, ...(loaded.ownedWardrobe || [])]));
+    merged.unlockedCards = Array.from(new Set([...def.unlockedCards, ...(loaded.unlockedCards || [])]));
     merged.analytics = Object.assign({}, def.analytics, loaded.analytics || {});
     merged.analytics.games = Object.assign({}, def.analytics.games, (loaded.analytics && loaded.analytics.games) || {});
-    // 确保保留核心三大模式键
     ['runner_3d', 'survivor_io', 'voxel_3d', 'gacha_dress'].forEach(k => {
       if (!merged.analytics.games[k]) merged.analytics.games[k] = def.analytics.games[k];
     });
     merged.analytics.themeScore = Object.assign({}, def.analytics.themeScore, (loaded.analytics && loaded.analytics.themeScore) || {});
     merged.analytics.subjects = Object.assign({}, def.analytics.subjects, (loaded.analytics && loaded.analytics.subjects) || {});
+    Object.keys(def.analytics.subjects).forEach(k => {
+      if (!merged.analytics.subjects[k]) merged.analytics.subjects[k] = { right: 0, wrong: 0 };
+    });
     if (!Array.isArray(merged.analytics.wrongPool)) merged.analytics.wrongPool = [];
-    // 自动清洗早期版本残留的“缺少小闹钟图”坏错题
     merged.analytics.wrongPool = merged.analytics.wrongPool.filter(w =>
       !(w && typeof w.q === 'string' && w.q.includes('闹钟') && !w.visualHtml)
     );
@@ -179,10 +184,10 @@ window.GameStore = (function () {
 
     const endpoint = (syncConfig.mode === 'custom' && syncConfig.customApiUrl)
       ? syncConfig.customApiUrl.replace(/\/$/, '') + '/api/save'
-      : (isHttpHosted() && syncConfig.mode !== 'local' ? '/api/save' : '');
+      : (isHttpHosted() && syncConfig.mode !== 'local' && !window.location.hostname.endsWith('github.io') ? '/api/save' : '');
 
     if (!endpoint) {
-      setSyncStatus('local', '离线单机模式', true);
+      setSyncStatus('local', '本机实时自动存档中', true);
       return false;
     }
 
@@ -202,7 +207,7 @@ window.GameStore = (function () {
         return true;
       }
     } catch (err) {
-      setSyncStatus('local', '单机模式', true);
+      setSyncStatus('local', '本机实时自动存档中', true);
     }
     return false;
   }
@@ -238,7 +243,7 @@ window.GameStore = (function () {
 
     const endpoint = (syncConfig.mode === 'custom' && syncConfig.customApiUrl)
       ? syncConfig.customApiUrl.replace(/\/$/, '') + '/api/save'
-      : (isHttpHosted() && syncConfig.mode !== 'local' ? '/api/save' : '');
+      : (isHttpHosted() && syncConfig.mode !== 'local' && !window.location.hostname.endsWith('github.io') ? '/api/save' : '');
 
     if (!endpoint) return false;
     try {
@@ -273,12 +278,12 @@ window.GameStore = (function () {
     const bytes = new TextEncoder().encode(JSON.stringify(state));
     let bin = '';
     bytes.forEach(b => (bin += String.fromCharCode(b)));
-    return 'EGGCRAFT2:' + btoa(bin);
+    return 'EGGCRAFT3:' + btoa(bin);
   }
 
   function importRelayCode(code) {
     const trimmed = String(code || '').trim();
-    if (!trimmed.startsWith('EGGCRAFT2:') && !trimmed.startsWith('EGGCRAFT1:')) {
+    if (!trimmed.startsWith('EGGCRAFT3:') && !trimmed.startsWith('EGGCRAFT2:') && !trimmed.startsWith('EGGCRAFT1:')) {
       throw new Error('接力码格式不对，请完整复制接力码内容');
     }
     const b64 = trimmed.slice(trimmed.indexOf(':') + 1);
@@ -371,10 +376,29 @@ window.GameStore = (function () {
     },
     recordAnswer(question, isRight) {
       const sub = question && question.subject;
+      let newlyUnlockedCard = null;
       commit(s => {
-        if (sub && s.analytics.subjects[sub]) {
+        if (sub) {
+          if (!s.analytics.subjects[sub]) s.analytics.subjects[sub] = { right: 0, wrong: 0 };
           if (isRight) s.analytics.subjects[sub].right += 1;
           else s.analytics.subjects[sub].wrong += 1;
+        }
+        // 答对题目时有机会解锁《奇趣博物图鉴》闪卡！（课外题必优先解锁对应卡或随机新卡）
+        if (isRight && window.CurriculumDB && window.CurriculumDB.ENCYCLOPEDIA_CARDS) {
+          const allCards = window.CurriculumDB.ENCYCLOPEDIA_CARDS;
+          const owned = new Set(s.unlockedCards || []);
+          let targetCard = null;
+          if (question && question.cardId && !owned.has(question.cardId)) {
+            targetCard = allCards.find(c => c.id === question.cardId);
+          } else if ((['science', 'world', 'culture'].includes(sub) || Math.random() < 0.35)) {
+            const locked = allCards.filter(c => !owned.has(c.id));
+            if (locked.length > 0) targetCard = locked[Math.floor(Math.random() * locked.length)];
+          }
+          if (targetCard) {
+            if (!Array.isArray(s.unlockedCards)) s.unlockedCards = [];
+            s.unlockedCards.push(targetCard.id);
+            newlyUnlockedCard = targetCard;
+          }
         }
         if (!isRight && question && question.q) {
           const exists = s.analytics.wrongPool.find(w => w.q === question.q);
@@ -397,6 +421,10 @@ window.GameStore = (function () {
           s.analytics.wrongPool = s.analytics.wrongPool.filter(w => w.q !== question.q);
         }
       });
+      if (newlyUnlockedCard && window.AppUI && window.AppUI.toast) {
+        window.AppUI.toast(`📖 解锁新博物图鉴：【${newlyUnlockedCard.emoji} ${newlyUnlockedCard.title}】！`, 2600);
+      }
+      return newlyUnlockedCard;
     },
     grantReward({ coins = 0, stars = 0, blocks = {} }) {
       commit(s => {

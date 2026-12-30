@@ -84,6 +84,7 @@ button, input, select, textarea { font-family: inherit; }
   bottom: calc(10px + var(--safe-bottom));
 }
 .app-shell.immersive-mode .voxel-dpad,
+.app-shell.immersive-mode #voxJoyZone,
 .app-shell.immersive-mode .voxel-actions-right {
   bottom: calc(70px + var(--safe-bottom));
 }
@@ -185,10 +186,10 @@ button, input, select, textarea { font-family: inherit; }
 .bottom-nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
   height: calc(var(--nav-bottom-h) + var(--safe-bottom));
-  padding: 5px 10px calc(5px + var(--safe-bottom));
+  padding: 5px 8px calc(5px + var(--safe-bottom));
   background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(12px);
   border-top: 2px solid #FFE2C8;
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
 }
 .bnav-btn {
   border: none; background: transparent; border-radius: 14px;
@@ -711,6 +712,71 @@ button, input, select, textarea { font-family: inherit; }
 .en-word { font-size: 15.5px; font-weight: 900; color: #1D4ED8; margin-top: 5px; }
 .en-cn { font-size: 12px; color: var(--ink-sub); font-weight: 700; margin-top: 2px; }
 
+/* ==================== 奇趣博物图鉴收集墙 ==================== */
+.enc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+  gap: 14px;
+}
+.enc-card {
+  background: linear-gradient(165deg, #FFFFFF 0%, #FFF8EE 100%);
+  border: 3px solid #FFE2C8;
+  border-radius: 22px;
+  padding: 15px;
+  box-shadow: 0 8px 20px rgba(47, 36, 58, 0.08);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  transition: transform 0.14s ease;
+}
+.enc-card:hover:not(.locked) { transform: translateY(-4px); border-color: #FF8E53; }
+.enc-card.locked {
+  background: linear-gradient(165deg, #F6F3F0 0%, #ECE6E1 100%);
+  border-style: dashed;
+  border-color: #D6C9BE;
+  opacity: 0.78;
+}
+.enc-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.enc-emoji {
+  width: 52px; height: 52px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #FFF1D6, #FFE0EC);
+  border: 2px solid #FFC9A3;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 30px; flex-shrink: 0;
+}
+.enc-card.locked .enc-emoji {
+  background: #E2DBD4; border-color: #C8BEB4; filter: grayscale(1);
+}
+.enc-cat-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  background: #EDE9FE;
+  color: #6D28D9;
+  margin-bottom: 3px;
+}
+.enc-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink-main);
+}
+.enc-fact {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #4A3B59;
+  font-weight: 600;
+}
+
 .q-tag { background: #FFE8D6; color: #C2410C; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; }
 .q-tag-review { background: #FEF08A; color: #854D0E; }
 .feedback-banner { margin-top: 10px; padding: 10px 12px; border-radius: 14px; font-weight: 800; font-size: 13.5px; }
@@ -761,18 +827,33 @@ button, input, select, textarea { font-family: inherit; }
   .modes-grid { grid-template-columns: 1fr; }
   .mode-portal { min-height: 196px; }
   .skill-cards-row { grid-template-columns: 1fr; }
-  .voxel-hotbar { max-width: calc(100% - 20px); bottom: 8px; }
-  .voxel-dpad { bottom: 68px; left: 8px; grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(3, 42px); }
-  .voxel-actions-right { bottom: 68px; right: 8px; }
+  .voxel-hotbar { max-width: calc(100% - 16px); bottom: 6px; padding: 5px 6px; gap: 5px; }
+  .v-slot { width: 40px; height: 40px; font-size: 18px; }
+  .voxel-dpad { bottom: 66px; left: 8px; grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(3, 42px); }
+  #voxJoyZone { left: 10px !important; bottom: calc(66px + var(--safe-bottom)) !important; width: 112px !important; height: 112px !important; }
+  .voxel-actions-right { bottom: calc(66px + var(--safe-bottom)) !important; right: 8px; }
+  #voxMinimap { top: calc(96px + var(--safe-top)) !important; right: 8px !important; width: 86px !important; height: 86px !important; }
+  .hud-cluster { gap: 4px; }
+  .action-hud-top .hud-chip { padding: 3px 7px; font-size: 11px; }
+  .action-hud-top .btn-sm { padding: 3px 7px; font-size: 11px; min-height: 28px; }
+  .stage-progress-wrap { top: calc(72px + var(--safe-top)); }
+  .app-shell.immersive-mode .runner-q-banner, .runner-q-banner { top: calc(100px + var(--safe-top)); }
+  #survMinimap { top: calc(98px + var(--safe-top)) !important; right: 8px !important; width: 84px !important; height: 84px !important; }
+  #survStage > div[style*="white-space:nowrap"] { max-width: 94%; overflow: hidden; text-overflow: ellipsis; font-size: 10px !important; }
 }
 
 @media (max-width: 390px) {
   .topbar { padding: 5px 8px; }
   .pill { padding: 3px 7px; font-size: 12px; }
   .icon-btn { width: 32px; height: 32px; font-size: 14px; }
+  .bnav-btn { font-size: 11px; }
+  .bnav-ico { font-size: 20px; }
   .hero-avatar { width: 62px; height: 62px; }
-  .touch-act-btn { width: 54px; height: 54px; font-size: 20px; }
-  .touch-act-btn.big-jump { width: 64px; height: 64px; }
+  .runner-touch-pad { left: 8px; right: 8px; }
+  .runner-touch-pad .pad-group { gap: 6px; }
+  .touch-act-btn { width: 50px; height: 50px; font-size: 19px; border-radius: 16px; }
+  .touch-act-btn.big-jump { width: 60px; height: 60px; }
+  #voxJoyZone { width: 102px !important; height: 102px !important; }
 }
 
 /* 折叠屏展开方形大内屏 (580px - 1024px) */
@@ -783,6 +864,7 @@ button, input, select, textarea { font-family: inherit; }
   /* 折叠屏左右拇指外移，避开中间折痕 */
   .runner-touch-pad { left: 22px; right: 22px; bottom: 18px; }
   .voxel-dpad { left: 22px; bottom: 80px; }
+  #voxJoyZone { left: 24px !important; bottom: calc(80px + var(--safe-bottom)) !important; }
   .voxel-actions-right { right: 22px; bottom: 80px; }
 }
 

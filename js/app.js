@@ -1,10 +1,11 @@
-// 主控台：三大刺激动作模式融合大厅 / 五大主题盲盒换装 / 英语磨耳朵 / 手机扫码同步 / 家长洞察看板
+// 主控台 v11：三大刺激动作模式融合大厅 / 奇趣博物图鉴 / 五大主题盲盒换装 / 英语磨耳朵 / 手机扫码同步 / 家长洞察看板
 window.AppUI = (function () {
-  let currentTab = 'hub'; // 'hub' | 'gacha' | 'english_cards'
+  let currentTab = 'hub'; // 'hub' | 'cards' | 'gacha' | 'english_cards'
   let currentSubject = 'mix';
   let activeMode = null;  // null | 'runner_3d' | 'survivor_io' | 'voxel_3d'
   let wardrobeSlot = 'hat';
   let enCatFilter = '全部';
+  let cardCatFilter = '全部';
   let eyeCareTimer = null;
   let deferredInstallPrompt = null;
 
@@ -82,7 +83,7 @@ window.AppUI = (function () {
     if ($('btnBgm')) $('btnBgm').textContent = state.settings.bgmMuted ? '🔕' : '🎵';
     window.SoundFX.setMuted(state.settings.muted);
     window.SoundFX.setBgmMuted(Boolean(state.settings.bgmMuted));
-    window.SoundFX.setSpeechRate(state.settings.speechRate || 0.85);
+    window.SoundFX.setSpeechRate(state.settings.speechRate || 1.0);
 
     $('miniAvatarSlot').innerHTML = window.EggyAvatar.renderSVG(state.avatar, { mood: 'happy' });
     $('sideAvatarSlot').innerHTML = window.EggyAvatar.renderSVG(state.avatar, { mood: 'happy', animate: true });
@@ -99,7 +100,7 @@ window.AppUI = (function () {
     activeMode = null;
     currentTab = tab;
     updateNavHighlight();
-    if (tab === 'gacha') window.GameStore.startActivity('gacha_dress');
+    if (tab === 'gacha' || tab === 'cards') window.GameStore.startActivity('gacha_dress');
     else window.GameStore.stopActivity();
     renderStage();
   }
@@ -183,6 +184,7 @@ window.AppUI = (function () {
     if (activeMode) return;
     const root = $('stageRoot');
     if (currentTab === 'hub') renderHub(root);
+    else if (currentTab === 'cards') renderEncyclopediaCards(root);
     else if (currentTab === 'gacha') renderGachaWardrobe(root);
     else if (currentTab === 'english_cards') renderEnglishCards(root);
   }
@@ -191,20 +193,24 @@ window.AppUI = (function () {
   function renderHub(root) {
     const state = window.GameStore.getState();
     const subjects = [
-      { id: 'mix', label: '🌈 全科混搭' },
+      { id: 'mix', label: '🌈 全能百科混搭' },
+      { id: 'encyclopedia', label: '🔭 课外大百科' },
+      { id: 'science', label: '🦖 恐龙与科学' },
+      { id: 'world', label: '🪐 宇宙与世界' },
+      { id: 'culture', label: '🏮 文化与安全' },
       { id: 'math', label: '🔢 数学(人教二上)' },
-      { id: 'english', label: '🔤 零基础英语(听音)' },
+      { id: 'english', label: '🔤 英语词句(听音)' },
       { id: 'chinese', label: '📖 语文(人教二上)' },
       { id: 'logic', label: '🧩 逻辑思维' }
     ];
-    const hs = state.highScores || {};
-    const curTheme = window.ThemesDB.THEMES[state.worldTheme] || window.ThemesDB.THEMES.pets;
+    const unlockedCardCount = (state.unlockedCards || []).length;
+    const totalCardCount = (window.CurriculumDB.ENCYCLOPEDIA_CARDS || []).length;
 
     root.innerHTML = `
       <div class="hub-banner">
         <div>
-          <h2>🔥 欢迎来到蛋仔方块大冒险！(v10)</h2>
-          <p>三大 60 帧高能动作模式任意切换！赚金币抽五大主题盲盒，穿戴皮肤直接进跑酷和割草战场，电脑、普通手机和折叠屏进度实时同步！</p>
+          <h2>🔥 欢迎来到蛋仔方块大冒险！(v11)</h2>
+          <p>超大地图 + 丝滑操控全面进化！课内人教版二上与课外恐龙太空大百科自由切换，闯关还能收集 <strong>📖 奇趣博物闪卡（已集 ${unlockedCardCount}/${totalCardCount}）</strong>！</p>
         </div>
         <div class="hero-avatar" id="heroEggyTap" style="cursor:pointer" title="点我打招呼">
           ${window.EggyAvatar.renderSVG(state.avatar, { mood: 'excited', animate: true })}
@@ -212,7 +218,7 @@ window.AppUI = (function () {
       </div>
 
       <div class="subject-bar">
-        <span class="subject-label">📚 战场题库：</span>
+        <span class="subject-label">📚 知识题库：</span>
         ${subjects.map(s => `<button class="chip ${currentSubject === s.id ? 'active' : ''}" data-sub="${s.id}">${s.label}</button>`).join('')}
       </div>
 
@@ -227,15 +233,15 @@ window.AppUI = (function () {
         <article class="mode-portal mp-runner" data-mode="runner_3d">
           <div>
             <div class="mp-top">
-              <span class="mp-tag">模式一 · 10 大地铁主题关卡</span>
+              <span class="mp-tag">模式一 · 750~2200m 长赛道</span>
               <span class="mp-icon">🚄</span>
             </div>
             <h3 class="mp-title">地铁蛋仔极速冲门</h3>
-            <p class="mp-desc">3D 彩绘高铁车厢、金属铁轨、炫光悬浮滑板与磁铁！直接点下方 A/B/C 大卡片或滑屏撞破能量门，冲过终点拱门解锁 10 大主题站！</p>
+            <p class="mp-desc">零延迟即时滑屏！踩金色斜坡跳上高铁车顶冲浪吃金币、滑铲钻激光门、一键召唤炫光滑板，遇答题门自动子弹时间暂停从容冲破！</p>
             <div class="mp-highlights">
-              <span class="mp-pill">🚄 立体高铁</span>
-              <span class="mp-pill">🛹 悬浮滑板</span>
-              <span class="mp-pill">🗺️ 10 大关卡</span>
+              <span class="mp-pill">🚄 车顶冲浪</span>
+              <span class="mp-pill">⬇️ 丝滑滑铲</span>
+              <span class="mp-pill">🛹 主动滑板</span>
             </div>
           </div>
           <div class="mp-cta">
@@ -247,15 +253,15 @@ window.AppUI = (function () {
         <article class="mode-portal mp-survivor" data-mode="survivor_io">
           <div>
             <div class="mp-top">
-              <span class="mp-tag">模式二 · 10 大魔王割草关卡</span>
+              <span class="mp-tag">模式二 · 4200×4200 巨型战场</span>
               <span class="mp-icon">⚔️</span>
             </div>
             <h3 class="mp-title">弹壳蛋仔割草大乱斗</h3>
-            <p class="mp-desc">广告级满屏爽快割草！摇杆走位躲避动画怪潮，捡全屏吸铁石和核弹清屏，升级秒答触发金色核爆进化，击碎 10 大关底魔王！</p>
+            <p class="mp-desc">5 倍超大地图 + 实时小地图雷达！随身萌宠协同开火，主动释放【💨无敌闪现】与【🌟彩虹万剑必杀】，占圣泉回血、引爆火药桶横扫 Boss！</p>
             <div class="mp-highlights">
-              <span class="mp-pill">🧲 全屏吸星</span>
-              <span class="mp-pill">💣 核弹清屏</span>
-              <span class="mp-pill">👹 10 大 Boss</span>
+              <span class="mp-pill">💨 闪现+必杀</span>
+              <span class="mp-pill">🐾 萌宠助战</span>
+              <span class="mp-pill">🛢️ 圣泉火药桶</span>
             </div>
           </div>
           <div class="mp-cta">
@@ -267,15 +273,15 @@ window.AppUI = (function () {
         <article class="mode-portal mp-voxel" data-mode="voxel_3d">
           <div>
             <div class="mp-top">
-              <span class="mp-tag">模式三 · 5 大真 3D 立体岛屿</span>
-              <span class="mp-icon">🧱</span>
+              <span class="mp-tag">模式三 · 61×61 十一倍大世界</span>
+              <span class="mp-icon">🌍</span>
             </div>
-            <h3 class="mp-title">3D 像素方块大冒险</h3>
-            <p class="mp-desc">高清 32px 立体像素世界！樱花树、湖水与冲天光柱，收集旋转 3D 水晶宝石、敲金色❓赢喷气背包、踩扁 3D 史莱姆，还能建 3D 城堡双端同步！</p>
+            <h3 class="mp-title">3D 开放世界大冒险</h3>
+            <p class="mp-desc">第三人称看 3D 换装蛋仔跑跳！探索樱花山、水晶城堡、彩虹桥与云端浮岛，踩蘑菇蹦床飞天、🪄魔法蓝图一键造城堡，5 岛永久自动存档！</p>
             <div class="mp-highlights">
-              <span class="mp-pill">🌸 高清 3D</span>
-              <span class="mp-pill">💎 光柱寻宝</span>
-              <span class="mp-pill">🚀 5 大岛屿</span>
+              <span class="mp-pill">📷 第三人称蛋仔</span>
+              <span class="mp-pill">🪄 魔法一键造房</span>
+              <span class="mp-pill">🍄 蹦床与浮岛</span>
             </div>
           </div>
           <div class="mp-cta">
@@ -318,6 +324,95 @@ window.AppUI = (function () {
         toast('🥚 蛋仔斗志满满：“Ready, set, go!”');
       });
     }
+  }
+
+  // ==================== 1.5《奇趣博物图鉴》课外科普收集墙 ====================
+  function renderEncyclopediaCards(root) {
+    const state = window.GameStore.getState();
+    const allCards = window.CurriculumDB.ENCYCLOPEDIA_CARDS || [];
+    const ownedSet = new Set(state.unlockedCards || []);
+    const cats = ['全部', ...Array.from(new Set(allCards.map(c => c.cat)))];
+    const list = cardCatFilter === '全部' ? allCards : allCards.filter(c => c.cat === cardCatFilter);
+    const pct = allCards.length ? Math.round((ownedSet.size / allCards.length) * 100) : 0;
+
+    root.innerHTML = `
+      <div class="card" style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <div style="flex:1;min-width:220px">
+            <strong style="font-size:18px">📖 蛋仔《奇趣博物图鉴》（已点亮 ${ownedSet.size} / ${allCards.length} 张）</strong>
+            <p style="margin:4px 0 8px;font-size:12.5px;color:var(--ink-sub)">
+              不只是课本！恐龙奥秘、中国天宫空间站、八大行星、传统文化与儿童安全急救知识，在三大模式里答对题目就能随机掉落新闪卡！
+            </p>
+            <div class="stat-bar-bg" style="height:10px;max-width:380px"><div class="stat-bar-fg" style="width:${pct}%"></div></div>
+          </div>
+          <button class="btn btn-sm btn-primary" id="btnPlayEncyclopedia">🔭 去玩「课外大百科」赢新闪卡！</button>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:12px">
+          ${cats.map(c => `<button class="chip ${cardCatFilter === c ? 'active' : ''}" data-ccat="${c}">${c}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="enc-grid">
+        ${list.map(card => {
+          const unlocked = ownedSet.has(card.id);
+          if (unlocked) {
+            return `
+              <article class="enc-card">
+                <div>
+                  <div class="enc-head">
+                    <div class="enc-emoji">${card.emoji}</div>
+                    <div>
+                      <span class="enc-cat-badge">${card.cat}</span>
+                      <h4 class="enc-title">${card.title}</h4>
+                    </div>
+                  </div>
+                  <p class="enc-fact" style="margin-top:10px">${card.fact}</p>
+                </div>
+                <button type="button" class="btn btn-sm btn-soft enc-read-btn" data-read="${card.id}">🔊 听语音讲解</button>
+              </article>`;
+          }
+          return `
+            <article class="enc-card locked">
+              <div>
+                <div class="enc-head">
+                  <div class="enc-emoji">❓</div>
+                  <div>
+                    <span class="enc-cat-badge" style="background:#E5E7EB;color:#4B5563">${card.cat}</span>
+                    <h4 class="enc-title">神秘未解锁图鉴</h4>
+                  </div>
+                </div>
+                <p class="enc-fact" style="margin-top:10px;color:#78716C">🔒 去跑酷、割草或 3D 开放世界里答对题目，就有机会点亮这张【${card.cat}】珍藏卡哦！</p>
+              </div>
+              <button type="button" class="btn btn-sm btn-soft" data-goplay="1">⚡ 去闯关收集</button>
+            </article>`;
+        }).join('')}
+      </div>`;
+
+    root.querySelectorAll('[data-ccat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.SoundFX.click();
+        cardCatFilter = btn.dataset.ccat;
+        renderEncyclopediaCards(root);
+      });
+    });
+
+    root.querySelectorAll('[data-read]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const c = allCards.find(x => x.id === btn.dataset.read);
+        if (!c) return;
+        window.SoundFX.speak(`${c.title}。${c.fact}`, 'zh-CN');
+        toast(`🔊 正在朗读：${c.title}`);
+      });
+    });
+
+    const startEncGame = () => {
+      window.SoundFX.turbo();
+      currentSubject = 'encyclopedia';
+      switchTab('hub');
+      toast('🔭 已切换到「课外大百科」题库！任选一个模式开玩即可收集新图鉴！', 3000);
+    };
+    root.querySelector('#btnPlayEncyclopedia').addEventListener('click', startEncGame);
+    root.querySelectorAll('[data-goplay]').forEach(b => b.addEventListener('click', startEncGame));
   }
 
   // ==================== 2. 五大主题盲盒与蛋仔换装间 ====================
@@ -568,7 +663,15 @@ window.AppUI = (function () {
       .sort((a, b) => b.score - a.score);
     const maxTheme = Math.max(1, ...themeList.map(t => t.score));
 
-    const subLabels = { math: '🔢 数学(人教二上)', english: '🔤 英语启蒙', chinese: '📖 语文(人教二上)', logic: '🧩 逻辑思维' };
+    const subLabels = {
+      math: '🔢 数学(人教二上)',
+      english: '🔤 英语词句启蒙',
+      chinese: '📖 语文(人教二上)',
+      logic: '🧩 逻辑思维推理',
+      science: '🦖 课外·恐龙与自然科学',
+      world: '🪐 课外·宇宙太空与世界',
+      culture: '🏮 课外·传统文化与安全急救'
+    };
     const subRows = Object.keys(subLabels).map(k => {
       const s = state.analytics.subjects[k] || { right: 0, wrong: 0 };
       const tot = s.right + s.wrong;
@@ -593,7 +696,8 @@ window.AppUI = (function () {
         <strong>🎯 三大模式试水风向标（帮您决定下册重点）</strong>
         <p style="margin:4px 0 0;font-size:12.5px;color:var(--ink-sub)">
           当前最爱模式：<strong>${gameList[0].plays > 0 ? gameList[0].name : '等待试玩'}</strong> ｜
-          最爱主题：<strong>${themeList[0].emoji} ${themeList[0].name}</strong>
+          最爱主题：<strong>${themeList[0].emoji} ${themeList[0].name}</strong> ｜
+          博物图鉴：<strong>${(state.unlockedCards || []).length}/${(window.CurriculumDB.ENCYCLOPEDIA_CARDS || []).length} 张</strong>
         </p>
       </div>
       <h4 style="margin:8px 0">1. 三大模式游玩热度</h4>
@@ -660,7 +764,7 @@ window.AppUI = (function () {
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
         <button class="btn btn-green" id="btnSaveSettings">✅ 保存设置</button>
-        <button class="btn btn-blue" id="btnUnlockAllStages">🔓 一键解锁全 25 关体验</button>
+        <button class="btn btn-blue" id="btnUnlockAllStages">🔓 一键解锁全 25 关 + 全 24 张图鉴</button>
         <button class="btn btn-soft" id="btnGiftCoins">🎁 奖励 60 金币</button>
         <button class="btn btn-soft" id="btnResetAll" style="color:#DC2626">🗑️ 重置全部存档</button>
       </div>`;
@@ -710,9 +814,10 @@ window.AppUI = (function () {
       if (unlockBtn) unlockBtn.addEventListener('click', () => {
         window.GameStore.commit(s => {
           s.unlockedStages = { runner_3d: 10, survivor_io: 10, voxel_3d: 5 };
+          s.unlockedCards = (window.CurriculumDB.ENCYCLOPEDIA_CARDS || []).map(c => c.id);
         });
         window.SoundFX.win();
-        toast('🔓 已解锁全部 25 个关卡！任意地图随时畅玩！');
+        toast('🔓 已解锁全部 25 个关卡与全部 24 张奇趣博物图鉴！');
         renderStage();
       });
       const giftBtn = body.querySelector('#btnGiftCoins');
